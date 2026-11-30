@@ -9,7 +9,6 @@ import { newId } from '../project-model/ids';
 import { composeSheet } from '../printing/sheet';
 import { buildPdf } from '../export/pdf';
 import { sheetToSvg } from '../export/svg';
-import { export3D } from '../viewport-3d/Viewport3D';
 import { requestBackend } from '../hand-tracking/client';
 import type { DrawingSheet, Project } from '../project-model/types';
 import { calculateInstallation } from '../calculations/installation';
@@ -114,7 +113,11 @@ export async function importDxfFile(asRooms: boolean): Promise<void> {
   log(skipped ? 'warn' : 'info', `DXF: ${r.annotations.length} entities imported to layer "underlay" (unit scale ×${r.unitScale})${asRooms ? `, ${r.closedPolylines.length} closed polylines → rooms` : ''}${skipped ? `; not imported: ${skipped}` : ''}`, true);
 }
 
-export { export3D };
+/** 3D export, loaded on demand together with Three.js. */
+export async function export3D(kind: 'glb' | 'gltf' | 'obj' | 'stl'): Promise<void> {
+  const m = await import('../viewport-3d/Viewport3D');
+  return m.export3D(kind);
+}
 
 /** Cross-check the current circuit with ngspice through the local backend service. */
 export async function verifyWithNgspice(): Promise<void> {

@@ -1,4 +1,4 @@
-import { solveComplex, solveReal, SingularMatrixError } from './linalg';
+import { LuCache, solveComplex, SingularMatrixError } from './linalg';
 import { VT_300K, type CircuitModel, type Element } from './circuit';
 import { scan, type PlcMemory } from './plc';
 
@@ -45,6 +45,10 @@ interface SolveContext {
   reactive: ReactiveState | null;
   /** junction voltage memory for limiting, keyed by element index */
   junction: Map<number, number[]>;
+  /** factorisation reuse across iterations / time steps (results are identical either way) */
+  lu?: LuCache;
+  /** reusable matrix storage (zeroed before each assembly) */
+  buf?: Sys;
 }
 
 const sz = (m: CircuitModel) => m.numNodes + m.numBranches;
@@ -170,7 +174,12 @@ function stampNL(s: Sys, nodes: number[], I: number[], J: number[][], v0: number
 function assemble(ctx: SolveContext, x: Float64Array): { sys: Sys; limited: boolean } {
   const m = ctx.model;
   const n = sz(m);
-  const s = newSys(n);
+  let s: Sys;
+  if (ctx.buf && ctx.buf.b.length === n) {
+    s = ctx.buf;
+    for (const row of s.G) row.fill(0);
+    s.b.fill(0);
+  } else s = newSys(n);
   let limited = false;
   const gsh = GSHUNT + ctx.gminExtra;
   for (let i = 0; i < m.numNodes; i++) s.G[i][i] += gsh;
@@ -370,11 +379,13 @@ function assemble(ctx: SolveContext, x: Float64Array): { sys: Sys; limited: bool
 function newtonSolve(ctx: SolveContext, x0: Float64Array): { x: Float64Array; iterations: number } {
   let x: Float64Array = Float64Array.from(x0);
   const m = ctx.model;
+  const lu = ctx.lu ?? new LuCache();
+  const linear = !hasNonlinear(m);
   for (let it = 1; it <= MAX_ITER; it++) {
     const { sys, limited } = assemble(ctx, x);
     let xn: Float64Array;
     try {
-      xn = solveReal(sys.G, sys.b);
+      xn = lu.solve(sys.G, sys.b);
     } catch (err) {
       if (err instanceof SingularMatrixError) {
         const what = err.row < m.numNodes ? `node "${m.nodeNames[err.row]}"` : 'a voltage-source/inductor loop';
@@ -389,6 +400,8 @@ function newtonSolve(ctx: SolveContext, x0: Float64Array): { x: Float64Array; it
     }
     if (xn.some((v) => !Number.isFinite(v))) throw new ConvergenceError('Numerical overflow during Newton iteration.');
     x = xn;
+    // a linear system is solved exactly by one direct solve; nonlinear ones need a confirming iteration
+    if (linear && !limited) return { x, iterations: it };
     if (converged && it > 1) return { x, iterations: it };
   }
   throw new ConvergenceError('Newton–Raphson did not converge');
@@ -571,11 +584,13 @@ export function solveTransient(model: CircuitModel, tstop: number, steps: number
   const stateLog: Map<string, boolean>[] = [new Map(st)];
   let x = op.x;
   const junction = new Map<number, number[]>();
+  const lu = new LuCache();
+  const buf = newSys(sz(model));
   for (let k = 1; k <= steps; k++) {
     const t = k * h;
     time[k] = t;
     const be = k === 1;
-    const ctx: SolveContext = { model, states: st, sourceScale: 1, gminExtra: 0, time: t, h, reactive, junction, be };
+    const ctx: SolveContext = { model, states: st, sourceScale: 1, gminExtra: 0, time: t, h, reactive, junction, be, lu, buf };
     let r = newtonSolve(ctx, x);
     let guard = 0;
     while (hasDiscrete(model) && updateDiscrete(model, st, r.x, t, mem) && guard++ < 10) r = newtonSolve(ctx, r.x);

@@ -12,6 +12,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "gen:docs": "NTCS_SCRIPTS=1 vitest run",
+    "bench": "NTCS_BENCH=1 vitest run --silent=false",
     "desktop:dev": "tauri dev",
     "desktop:build": "tauri build"
   },

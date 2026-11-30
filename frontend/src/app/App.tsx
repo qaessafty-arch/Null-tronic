@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import { MenuBar } from '../workspace/MenuBar';
 import { Toolbar } from '../workspace/Toolbar';
 import { LibraryPanel } from '../workspace/LibraryPanel';
@@ -7,12 +7,14 @@ import { BottomPanel } from '../workspace/BottomPanel';
 import { StatusBar } from '../workspace/StatusBar';
 import { Dialogs } from '../workspace/Dialogs';
 import { Viewport2D } from '../viewport-2d/Viewport2D';
-import { Viewport3D } from '../viewport-3d/Viewport3D';
-import { store, useStore, setView } from '../state/store';
+import { store, useStore, setView, resolveTheme, saveThemePref } from '../state/store';
 import { dispatchCommand, keyCombo, loadShortcuts } from '../input-system/input';
 import { autosave, readAutosave } from './file-ops';
 import { isDirty } from '../history/history';
 import { Icon } from '../components/Icon';
+
+// Three.js and the 3D scene load on first use, so the 2D workspace starts faster.
+const Viewport3D = lazy(() => import('../viewport-3d/Viewport3D').then((m) => ({ default: m.Viewport3D })));
 
 function Splitter({ dir, onDrag }: { dir: 'x' | 'y'; onDrag: (delta: number) => void }) {
   const last = useRef<number | null>(null);
@@ -81,6 +83,18 @@ export function App() {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
 
+  // the theme choice is saved; 'system' follows the operating system while the app is open
+  const themePref = view.themePref;
+  useEffect(() => {
+    saveThemePref(themePref);
+    setView({ theme: resolveTheme(themePref) });
+    if (themePref !== 'system' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-color-scheme: light)');
+    const on = () => setView({ theme: resolveTheme('system') });
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, [themePref]);
+
   // keyboard → shared command system
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -143,7 +157,9 @@ export function App() {
             )}
             {(view.mode === '3d' || view.mode === 'split') && (
               <div className={`vp-wrap ${view.active === '3d' && view.mode === 'split' ? 'active' : ''}`}>
-                <Viewport3D />
+                <Suspense fallback={<div className="viewport loading-3d" role="status">Loading 3D view…</div>}>
+                  <Viewport3D />
+                </Suspense>
               </div>
             )}
             {fs && (
