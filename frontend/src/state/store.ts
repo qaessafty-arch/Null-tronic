@@ -4,6 +4,34 @@ import type { Finding, Id, Project, Vec2 } from '../project-model/types';
 import type { Primitive } from '../drawing/primitives';
 import type { SimResult } from '../simulation/simulate';
 
+export type ThemePref = 'dark' | 'light' | 'system';
+const THEME_KEY = 'ntcs.theme';
+
+/** Saved theme choice; storage can be unavailable (private mode, blocked site data), so fall back quietly. */
+export function loadThemePref(): ThemePref {
+  try {
+    const v = globalThis.localStorage?.getItem(THEME_KEY);
+    return v === 'light' || v === 'system' || v === 'dark' ? v : 'dark';
+  } catch {
+    return 'dark';
+  }
+}
+
+export function saveThemePref(p: ThemePref): void {
+  try {
+    globalThis.localStorage?.setItem(THEME_KEY, p);
+  } catch {
+    /* not persisted: the choice still applies to this session */
+  }
+}
+
+export function systemPrefersLight(): boolean {
+  return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-color-scheme: light)').matches;
+}
+
+export const resolveTheme = (p: ThemePref): 'dark' | 'light' => (p === 'system' ? (systemPrefersLight() ? 'light' : 'dark') : p);
+
+
 /**
  * Application state. The engineering model lives only in `project`; everything else is view or
  * session state. Undo/redo stores immutable project snapshots (structural sharing keeps this cheap).
@@ -71,7 +99,10 @@ export interface AppState {
   view: {
     mode: ViewMode;
     active: '2d' | '3d';
+    /** Resolved theme in use (what the page is drawn with). */
     theme: 'dark' | 'light';
+    /** The user's choice; 'system' follows the operating system. Saved in this browser. */
+    themePref: ThemePref;
     left: boolean;
     right: boolean;
     bottom: boolean;
@@ -103,7 +134,7 @@ export interface AppState {
   hand: HandState;
   log: LogEntry[];
   toasts: { id: number; level: 'info' | 'warn' | 'error'; text: string }[];
-  dialog: null | 'new' | 'print' | 'settings' | 'hand' | 'examples' | 'about' | 'assistant' | 'recovery' | 'import' | 'project' | 'shortcuts' | 'plc';
+  dialog: null | 'new' | 'print' | 'settings' | 'hand' | 'examples' | 'about' | 'assistant' | 'recovery' | 'import' | 'project' | 'shortcuts' | 'plc' | 'lessons';
   cursorWorld: Vec2 | null;
   findings: Finding[];
 }
@@ -126,14 +157,15 @@ export const initialState: AppState = {
   view: {
     mode: '2d',
     active: '2d',
-    theme: 'dark',
+    theme: resolveTheme(loadThemePref()),
+    themePref: loadThemePref(),
     left: true,
     right: true,
     bottom: true,
     bottomTab: 'validation',
     leftWidth: 248,
     rightWidth: 300,
-    bottomHeight: 230,
+    bottomHeight: 300,
     fullscreen: false,
     showGrid: true,
     hidden3d: [],

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Dialog, Field } from '../components/Dialog';
 import { store, useStore, log } from '../state/store';
 import { createProject, defaultSheet } from '../project-model/factory';
@@ -17,6 +17,11 @@ import { localAssistant, type AssistantReply } from '../assistant/assistant';
 import { scenePrimitives } from '../drawing/scene';
 import { runSimulation } from '../simulation/run';
 import { compilePlc } from '../simulation/plc';
+import { openExample } from '../education/open-example';
+
+// Animated lessons (stages, player, formulas) load when a lesson is first shown.
+const ExampleLessons = lazy(() => import('../education/lessons/LessonViews').then((m) => ({ default: m.ExampleLessons })));
+const LessonsDialog = lazy(() => import('../education/lessons/LessonViews').then((m) => ({ default: m.LessonsDialog })));
 import { getDef } from '../component-library/library';
 
 function NewProjectDialog() {
@@ -286,28 +291,26 @@ function HandDialog() {
 function ExamplesDialog() {
   const [sel, setSel] = useState(EXAMPLES[0].id);
   const ex = EXAMPLES.find((e) => e.id === sel)!;
-  const open = () => {
-    const p = ex.build();
-    loadProject(p, `${ex.id}.ntcs.json`);
-    const a = ex.analysis;
-    store.set({ dialog: null, sim: { ...store.get().sim, analysis: a.kind, ...(a.kind === 'tran' ? { tstop: a.tstop, steps: a.steps, uic: !!a.uic } : {}), ...(a.kind === 'ac' ? { fstart: a.fstart, fstop: a.fstop, ppd: a.ppd } : {}) } });
-    if (ex.type !== 'installation') setTimeout(() => runSimulation(), 50);
-    else store.set({ view: { ...store.get().view, bottom: true, bottomTab: 'schedule' } });
-  };
+  const open = () => openExample(ex);
   return (
     <Dialog title="Examples & guided tutorials" wide footer={<><button className="btn" onClick={() => store.set({ dialog: null })}>Close</button><button className="btn btn-primary" onClick={open}>Open example</button></>}>
       <div className="examples">
         <ul className="ex-list">
           {EXAMPLES.map((e) => (
-            <li key={e.id} className={e.id === sel ? 'on' : ''} onClick={() => setSel(e.id)}>
-              <b>{e.title}</b>
-              <span className="muted">{e.topic}</span>
+            <li key={e.id} className={e.id === sel ? 'on' : ''}>
+              <button aria-current={e.id === sel} onClick={() => setSel(e.id)} onDoubleClick={() => openExample(e)}>
+                <b>{e.title}</b>
+                <span className="muted">{e.topic}</span>
+              </button>
             </li>
           ))}
         </ul>
         <div className="ex-detail">
           <h3>{ex.title}</h3>
           <p>{ex.summary}</p>
+          <Suspense fallback={<p className="note" role="status">Loading animated lesson…</p>}>
+            <ExampleLessons exampleId={ex.id} />
+          </Suspense>
           <h4>Theory (hand calculation)</h4>
           <ul>{ex.theory.map((t) => <li key={t} className="mono">{t}</li>)}</ul>
           <h4>Steps — build it yourself</h4>
@@ -503,6 +506,7 @@ export function Dialogs() {
     case 'assistant': return <AssistantDialog />;
     case 'about': return <AboutDialog />;
     case 'plc': return <PlcDialog />;
+    case 'lessons': return <Suspense fallback={null}><LessonsDialog /></Suspense>;
     default: return null;
   }
 }

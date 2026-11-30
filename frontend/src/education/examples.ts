@@ -113,10 +113,10 @@ function rcCharging(): Project {
 function rectifier(): Project {
   const b = new ProjectBuilder('electronic', 'Half-wave rectifier with smoothing');
   const v1 = b.add('vac', { x: 0, y: 15 }, { amplitude: 12, frequency: 50 });
-  const d1 = b.add('diode', { x: 15, y: 5 }, { model: '1N4007' });
+  const d1 = b.add('diode', { x: 17.5, y: 5 }, { model: '1N4007' });
   const c1 = b.add('capacitor_polarized', { x: 30, y: 15 }, { capacitance: 470e-6, voltageRating: 25 }, { rotation: 90 });
   const r1 = b.add('resistor', { x: 45, y: 15 }, { resistance: 1000 }, { rotation: 90 });
-  const pin = b.add('probe', { x: 5, y: 5 }, { name: 'VIN' });
+  const pin = b.add('probe', { x: 2.5, y: 5 }, { name: 'VIN' });
   const pout = b.add('probe', { x: 45, y: 5 }, { name: 'VOUT' });
   const g = b.add('ground', { x: 0, y: 27.5 });
   b.wire(v1, '+', d1, 'A', [{ x: 0, y: 5 }]).wire(d1, 'K', c1, '+', [{ x: 30, y: 5 }]).wire(c1, '+', r1, '1', [{ x: 30, y: 5 }, { x: 45, y: 5 }]);

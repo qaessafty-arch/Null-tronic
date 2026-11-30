@@ -32,7 +32,8 @@ html, body, #root { height: 100%; margin: 0; }
 body { background: var(--bg); color: var(--text); font: var(--fs-md)/1.4 var(--font-ui); -webkit-font-smoothing: antialiased; overflow: hidden; }
 button, input, select, textarea { font: inherit; color: inherit; }
 input, select, textarea { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); padding: 3px 6px; min-width: 0; }
-input:focus, select:focus, textarea:focus, button:focus-visible, canvas:focus-visible { outline: 1px solid var(--accent); outline-offset: 0; }
+input:focus, select:focus, textarea:focus { outline: 1px solid var(--accent); outline-offset: 0; }
+button:focus-visible, canvas:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 textarea { width: 100%; min-height: 70px; resize: vertical; }
 input[type='checkbox'] { accent-color: var(--accent); }
 input[type='range'] { accent-color: var(--accent); padding: 0; border: 0; background: none; }
@@ -60,6 +61,7 @@ kbd { color: var(--text-muted); font-size: var(--fs-xs); }
 .splitter-x { cursor: col-resize; }
 .splitter-y { cursor: row-resize; }
 .splitter:hover { background: var(--accent); }
+.loading-3d { display: grid; place-items: center; color: var(--text-muted); background: var(--viewport3d-bg); }
 .exit-fs { position: absolute; top: 8px; right: 8px; z-index: 5; }
 
 /* menubar */
@@ -260,9 +262,12 @@ button.sb-item:hover { color: var(--text); }
 .kv span { color: var(--text-muted); }
 .examples { display: grid; grid-template-columns: 240px 1fr; gap: 16px; }
 .ex-list { list-style: none; margin: 0; padding: 0; border-right: 1px solid var(--border); }
-.ex-list li { padding: 6px 8px; cursor: pointer; display: flex; flex-direction: column; border-radius: 3px; }
+.ex-list li { border-radius: 3px; }
+.ex-list li button { width: 100%; padding: 6px 8px; cursor: pointer; display: flex; flex-direction: column; align-items: flex-start; text-align: left; background: none; border: 0; border-radius: 3px; }
+.ex-list li button:hover { background: var(--surface-3); }
 .ex-list li.on { background: var(--accent-soft); }
 .ex-list li span { font-size: var(--fs-xs); }
+.ex-list li.on button:hover { background: none; }
 .ex-detail h3 { margin: 0 0 6px; }
 .colors { display: flex; flex-wrap: wrap; gap: 10px; }
 .color-field { display: flex; align-items: center; gap: 4px; font-size: var(--fs-sm); }
@@ -285,3 +290,64 @@ button.sb-item:hover { color: var(--text); }
 }
 
 .plc-editor { width: 100%; min-height: 280px; font-size: 13px; line-height: 1.5; tab-size: 2; }
+
+/* lessons — animated teaching stages; every colour is a theme token so both themes work */
+.lesson { display: flex; flex-direction: column; gap: var(--s2); }
+.lesson-stage { width: 100%; height: auto; aspect-ratio: 2 / 1; background: var(--canvas-bg); border: 1px solid var(--border); border-radius: var(--radius); }
+.lesson-controls { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
+.lesson-scrub { flex: 1; min-width: 120px; }
+.lesson-caption { margin: 0; min-height: 3.2em; padding: var(--s2) var(--s3); background: var(--surface-2); border-left: 3px solid var(--accent); border-radius: var(--radius); }
+.lesson-params { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); column-gap: var(--s3); }
+.lesson-params .field { margin-bottom: var(--s1); }
+.lesson-formulas { margin: 0; padding-left: 18px; }
+.lessons-layout { display: grid; grid-template-columns: 240px 1fr; gap: var(--s4); }
+.lessons-layout h3 { margin: 0 0 6px; }
+.l-wire { fill: none; stroke: var(--canvas-ink); stroke-width: 2; opacity: 0.55; }
+.l-wire.on { stroke: var(--canvas-wire); opacity: 1; }
+.l-wire.fault { stroke: var(--error); opacity: 1; stroke-width: 3; }
+.l-part { fill: none; stroke: var(--canvas-ink); stroke-width: 2; }
+.l-part.thick { stroke-width: 4; }
+.l-part.thin { stroke-width: 1.4; }
+.l-part.fault { stroke: var(--error); stroke-width: 3; }
+.l-part.l-on, .l-on { stroke: var(--canvas-wire); }
+.l-fillbg { fill: var(--canvas-bg); }
+.l-on-fill { fill: var(--accent-soft); stroke: var(--canvas-wire); }
+.l-mask { fill: var(--canvas-bg); stroke: none; }
+.l-charge { fill: var(--warn); }
+.l-charge.b { fill: var(--select); }
+.l-charge.c { fill: var(--review); }
+.l-charge.fault { fill: var(--error); }
+.l-glow { fill: var(--warn); }
+.l-glow.led { fill: var(--error); }
+.l-heat { fill: var(--error); }
+.l-node { fill: var(--canvas-ink); }
+.l-node.hot { fill: var(--accent); }
+.l-label { fill: var(--canvas-ink); font: 600 13px var(--font-ui); }
+.l-label.big { font-size: 26px; }
+.l-hot { fill: var(--accent); }
+.l-value, .l-read { fill: var(--canvas-ink); font: 12px var(--font-mono); }
+.l-read { font-size: 13px; }
+.l-read.ok { fill: var(--accent); }
+.l-read.warn { fill: var(--warn); }
+.l-read.bad { fill: var(--error); }
+.l-tick { fill: var(--text-muted); font: 11px var(--font-ui); }
+.l-sign { fill: var(--canvas-ink); font: 10px var(--font-mono); }
+.l-plot { fill: none; stroke: var(--canvas-grid-major); stroke-width: 1; }
+.l-axis { stroke: var(--canvas-grid-major); stroke-width: 1; }
+.l-limit { stroke: var(--text-muted); stroke-width: 1; stroke-dasharray: 4 4; }
+.l-limit.warn { stroke: var(--warn); }
+.l-limit.bad { stroke: var(--error); }
+.l-curve { fill: none; stroke: var(--accent); stroke-width: 2.2; }
+.l-curve.b { stroke: var(--select); }
+.l-curve.c { stroke: var(--review); }
+.l-mark { fill: var(--accent); stroke: var(--canvas-bg); stroke-width: 2; }
+.l-bar.a { fill: var(--select); opacity: 0.7; }
+.l-bar.b { fill: var(--accent); opacity: 0.7; }
+.l-ring { fill: none; stroke: var(--canvas-grid-major); stroke-width: 14; }
+.l-ring.on { stroke: var(--accent); }
+.l-rowhi { fill: var(--accent-soft); }
+.l-probe { stroke: var(--select); stroke-width: 2; stroke-dasharray: 3 3; }
+.l-case { fill: var(--surface-3); stroke: var(--canvas-ink); stroke-width: 2; }
+.l-case.hot { stroke: var(--error); }
+@media (max-width: 900px) { .lessons-layout { grid-template-columns: 1fr; } }
+.lesson-pick { margin-bottom: var(--s2); width: fit-content; }

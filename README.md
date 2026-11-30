@@ -15,7 +15,7 @@ webcam hand tracking.
 | Component library: 59 parts (passives, sources, semiconductors, op-amp, logic, relays, installation devices, control devices, PLC I/O) | ✅ |
 | Schematic editor: place / move / rotate / mirror / duplicate / copy / paste / delete, wires with junctions, net labels, snapping | ✅ |
 | Simulator (built-in MNA): DC operating point, transient (trapezoidal), AC sweep; diodes, LEDs, Zeners, BJTs, MOSFETs, op-amps, ideal transformer, relays/contactors with pick-up/drop-out, **logic gates** (74HC / 74LS / CD4000 thresholds) | ✅ cross-validated against **ngspice** |
-| Installation design: rooms, devices, circuits from boards, cables routed **through cable trays** (or orthogonal L-routes), route-based lengths, Ib, voltage drop (IEC 60364-5-52 Annex G method), breaker & conductor-size suggestions, **earth-fault loop impedance Zs and disconnection checks (TN / TT, IEC 60364-4-41)**, breaking capacity, board/phase summaries, BOM, cost (user prices only) | ✅ tested against hand calculations |
+| Installation design: rooms, devices, circuits from boards, cables routed **through cable trays** (or orthogonal L-routes), route-based lengths, Ib, voltage drop (IEC 60364-5-52 Annex G method), breaker & conductor-size suggestions, **earth-fault loop impedance Zs and disconnection checks (TN / TT, IEC 60364-4-41)**, breaking capacity, **cable thermal withstand k²S² ≥ I²t for earth faults**, **ambient-temperature and grouping derating of Iz (IEC 60364-5-52 B.52.14/15/17)**, board/phase summaries, BOM, cost (user prices only) | ✅ tested against hand calculations |
 | Control systems: start/stop seal-in, E-stop, overload, PLC I/O with a **PLC program in IEC 61131-3 Structured Text** (Boolean subset with TON/TOF timers and CTU counter) executed in the simulation, interactive buttons | ✅ |
 | 3D viewport (Three.js): parametric models with lead tips on the 2D pin coordinates, wires/cables, rooms, LED glow from simulation, move gizmo that edits the model, ortho/persp, presets, section, explode, hide/isolate, measure | ✅ |
 | Drawings: A0–A4/custom sheets, ISO frame with zones, title block, scales, schedules, BOM, single-line diagram; vector PDF, SVG, PNG/JPEG, browser print | ✅ |
@@ -24,10 +24,11 @@ webcam hand tracking.
 | Hand tracking service (Python): OpenCV latest-frame capture, MediaPipe landmarks, gesture state machine, One Euro smoothing, WebSocket | ✅ logic tested; camera path needs real hardware (see limitations) |
 | Local engineering assistant (offline, rule-based, proposals go through preview/validation) | ✅ |
 | Desktop app (Tauri v2, native save/open dialogs) | ✅ builds & launches on Linux; installers not yet produced |
-| Examples & tutorials (13), lab/engineering report | ✅ |
+| Examples & tutorials (16), lab/engineering report | ✅ |
+| **Animated lessons** for every subject (12: Ohm's law, Kirchhoff, diodes/LEDs, transistor switch, RC transients, rectifier, op-amp, seal-in control, PLC scan/TON, logic gates, voltage drop, earth-fault loop): play/pause/scrub/speed, live sliders, captions; values from the same formulas as the simulator | ✅ tested against hand calculations |
 
 Not implemented: IFC, PLC arithmetic and vendor protocols, short-circuit between live conductors,
-selectivity and cable thermal withstand, built-in ampacity tables (you enter them with their source). See
+selectivity, built-in ampacity tables (you enter them with their source). See
 [docs/known-limitations.md](docs/known-limitations.md).
 
 ## Quick start
@@ -47,7 +48,7 @@ python -m nulltech_backend            # webcam 0, ws://127.0.0.1:8765
 python -m nulltech_backend --replay demo   # no camera: scripted synthetic hand
 ```
 
-In the app: **Help ▸ Examples & tutorials** opens real, simulatable projects; the hand icon in the
+In the app: **Help ▸ Examples & tutorials** opens real, simulatable projects (each with its animated lesson), **Help ▸ Animated lessons** lists every lesson by subject; the hand icon in the
 toolbar connects the tracking service.
 
 ## Repository layout
