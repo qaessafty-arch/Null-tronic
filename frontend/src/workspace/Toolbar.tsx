@@ -78,7 +78,7 @@ export function Toolbar() {
           <span>{handLabel}</span>
         </button>
         <Btn icon="assistant" label="Engineering assistant" onClick={() => store.set({ dialog: 'assistant' })} />
-        <Btn icon={theme === 'dark' ? 'sun' : 'moon'} label="Toggle theme" onClick={() => setView({ theme: theme === 'dark' ? 'light' : 'dark' })} />
+        <Btn icon={theme === 'dark' ? 'sun' : 'moon'} label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} onClick={() => setView({ themePref: theme === 'dark' ? 'light' : 'dark' })} />
       </div>
     </div>
   );

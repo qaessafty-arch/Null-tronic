@@ -67,8 +67,9 @@ export function MenuBar() {
       { label: 'Bottom panel', action: () => setView({ bottom: !s.view.bottom }), check: s.view.bottom },
       { label: 'Grid', action: cmd('toggle-grid'), key: 'G', check: s.view.showGrid },
       { sep: true, label: '' },
-      { label: 'Dark theme', action: () => setView({ theme: 'dark' }), check: s.view.theme === 'dark' },
-      { label: 'Light theme', action: () => setView({ theme: 'light' }), check: s.view.theme === 'light' },
+      { label: 'Dark theme', action: () => setView({ themePref: 'dark' }), check: s.view.themePref === 'dark' },
+      { label: 'Light theme', action: () => setView({ themePref: 'light' }), check: s.view.themePref === 'light' },
+      { label: 'Match system theme', action: () => setView({ themePref: 'system' }), check: s.view.themePref === 'system' },
       { label: 'Fit to project', action: cmd('fit'), key: 'F' },
     ],
     [t('menu.project')]: [
@@ -131,6 +132,8 @@ export function MenuBar() {
     ],
     [t('menu.help')]: [
       { label: 'Examples & tutorials…', action: () => store.set({ dialog: 'examples' }) },
+      { label: 'Animated lessons…', action: () => store.set({ dialog: 'lessons' }) },
+      { label: 'Quizzes…', action: () => store.set({ dialog: 'quizzes' }) },
       { label: 'Gesture guide…', action: () => store.set({ dialog: 'hand' }) },
       { label: 'Keyboard shortcuts…', action: () => store.set({ dialog: 'shortcuts' }) },
       { label: 'About, scope & limitations…', action: () => store.set({ dialog: 'about' }) },

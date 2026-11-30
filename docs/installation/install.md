@@ -38,6 +38,19 @@ Debian/Ubuntu: `apt install ngspice`; macOS: `brew install ngspice`; Windows: in
 ngspice.sourceforge.io and add it to `PATH`. Used by `Simulation ▸ Verify with ngspice` and by
 the cross-validation tests (skipped, not passed, when absent).
 
+## Desktop installers and installable web app
+
+- Locally: `cd frontend && npx tauri build` builds the installers for the current OS
+  (Linux: `.deb` and `.AppImage`, verified; the `.deb` installs to `/usr/bin/null-tech-circuit-studio`).
+- All platforms: the **Desktop installers** workflow (`.github/workflows/desktop.yml`) builds
+  Windows (`.msi`, NSIS `.exe`), macOS (one universal `.dmg` for Apple Silicon and Intel) and Linux on GitHub's
+  runners. Run it from Actions ▸ *Desktop installers* ▸ *Run workflow*, or push a tag `v0.2.0` to
+  attach the installers to a draft release. Builds are unsigned until signing certificates are added.
+- Web: `npm run build` also emits `manifest.webmanifest` and a service worker (`sw.js`, generated
+  from `frontend/sw-template.js` with the list of every built file). Served over HTTPS (or
+  localhost), browsers offer *Install app*, and the app runs offline after the first visit. The
+  service worker is not registered in development or inside the desktop app.
+
 ## Release build checklist
 
 1. `npm test` at the repository root (all suites green).

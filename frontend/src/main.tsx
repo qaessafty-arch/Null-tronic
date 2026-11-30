@@ -5,6 +5,7 @@ import { registerAllTools } from './engineering-tools/tools';
 import { installGlobalCommands } from './input-system/commands';
 import { store } from './state/store';
 import { getAdapter } from './input-system/input';
+import { isDesktop } from './app/desktop';
 import './styles.css';
 
 registerAllTools();
@@ -18,3 +19,10 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 );
+
+// Installable web app: cache the built app for offline use (not in development, not in the desktop shell).
+if (import.meta.env.PROD && 'serviceWorker' in navigator && !isDesktop()) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch((e) => console.warn('Offline support unavailable:', e));
+  });
+}

@@ -111,5 +111,88 @@
     "ttCondition": "RA x IDn <= 50 V",
     "touchVoltageLimitV": 50,
     "source": "IEC 60364-4-41 clauses 411.4.4 (TN) and 411.5.3 (TT). Ia taken as the instantaneous-trip current, which disconnects within the Table 41.1 times. Zs uses conductor resistance at normal service temperature (1.25 x rho20) and adds Ze arithmetically (conservative)."
+  },
+  "adiabaticConstants": {
+    "Cu": {
+      "B": 234.5,
+      "Qc": 0.00345,
+      "rho20": 1.7241e-05
+    },
+    "Al": {
+      "B": 228,
+      "Qc": 0.0025,
+      "rho20": 2.8264e-05
+    },
+    "units": "B in °C, Qc in J/(°C·mm³), rho20 in Ω·mm",
+    "formula": "k = sqrt(Qc·(B+20)/rho20 · ln(1 + (θf − θi)/(B + θi)))",
+    "source": "IEC 60364-5-54 Annex A, formula A.1 and Table A.54.1 (same as IEC 60949). Gives k = 115 (Cu/PVC), 143 (Cu/XLPE), 76 (Al/PVC), 94 (Al/XLPE) as in IEC 60364-4-43 Table 43A."
+  },
+  "conductorTemperatures": {
+    "PVC": {
+      "operating": 70,
+      "final": 160
+    },
+    "XLPE": {
+      "operating": 90,
+      "final": 250
+    },
+    "source": "IEC 60364-4-43 Table 43A (PVC up to 300 mm²: 70 °C → 160 °C; XLPE/EPR: 90 °C → 250 °C); IEC 60364-5-52 Table 52.1"
+  },
+  "shortCircuitWithstand": {
+    "instantaneousClearingTime_s": 0.1,
+    "source": "IEC 60364-4-43 434.5.2: k²S² ≥ I²t. IEC 60898-1 Table 7: in the instantaneous range an MCB trips in less than 0.1 s; using t = 0.1 s with the prospective current over-states the let-through energy (conservative). Where the check fails, use the device's I²t let-through (IEC 60898-1 energy-limiting class)."
+  },
+  "ambientCorrection": {
+    "referenceAirC": 30,
+    "referenceGroundC": 20,
+    "groundMethods": [
+      "D",
+      "D1",
+      "D2"
+    ],
+    "formula": "Ca = sqrt((θmax − θa)/(θmax − θref)), rounded to 2 decimals",
+    "source": "IEC 60364-5-52 Annex B: capacities tabulated for 30 °C in air and 20 °C in ground; the correction factors of Tables B.52.14 and B.52.15 equal this formula rounded to two decimals."
+  },
+  "groupingFactors": {
+    "circuits": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      12,
+      16,
+      20
+    ],
+    "factors": [
+      1.0,
+      0.8,
+      0.7,
+      0.65,
+      0.6,
+      0.57,
+      0.54,
+      0.52,
+      0.5,
+      0.45,
+      0.41,
+      0.38
+    ],
+    "source": "IEC 60364-5-52 Table B.52.17, item 1 (bunched in air, on a surface, embedded or enclosed). Between tabulated counts the next larger count is used; other arrangements (single layer on walls, trays, ladders) have their own rows."
+  },
+  "kFactorTable43A": {
+    "Cu": {
+      "PVC": 115,
+      "XLPE": 143
+    },
+    "Al": {
+      "PVC": 76,
+      "XLPE": 94
+    },
+    "source": "IEC 60364-4-43 Table 43A, k for line conductors (PVC ≤ 300 mm²). Used in the k²S² check; the adiabatic formula of IEC 60364-5-54 Annex A reproduces these within rounding (Al/XLPE 94.6 → 94)."
   }
 }

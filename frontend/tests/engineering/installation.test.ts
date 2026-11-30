@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculateCircuit, calculateInstallation, suggestBreaker, voltageDrop } from '../../src/calculations/installation';
+import { adiabaticK, adiabaticKFormula, ambientFactor, calculateCircuit, calculateInstallation, groupingFactor, suggestBreaker, voltageDrop } from '../../src/calculations/installation';
 import { buildBom } from '../../src/calculations/bom';
 import { validateProject, overallStatus } from '../../src/calculations/validation';
 import { ProjectBuilder } from '../../src/project-model/builder';
@@ -162,5 +162,66 @@ describe('installation calculations (independent hand calculation)', () => {
     let q = updateCircuit(p, circuit.id, { protection: { ...circuit.protection, breakingCapacitykA: 6 } });
     q = updateSettings(q, { externalLoopImpedance: 0.02 }); // 230/0.02 = 11.5 kA
     expect(calculateCircuit(q, q.circuits[circuit.id]).findings.find((f) => f.code === 'ICN_LOW')?.status).toBe('error');
+  });
+});
+
+describe('derating and short-circuit thermal withstand', () => {
+  it('adiabatic k reproduces IEC 60364-4-43 Table 43A (115 / 143 / 76 / 94)', () => {
+    expect(Math.round(adiabaticK('Cu', 'PVC'))).toBe(115);
+    expect(Math.round(adiabaticK('Cu', 'XLPE'))).toBe(143);
+    expect(Math.round(adiabaticK('Al', 'PVC'))).toBe(76);
+    expect(Math.round(adiabaticK('Al', 'XLPE'))).toBe(94);
+    // the adiabatic formula (IEC 60364-5-54 Annex A) reproduces the table within its rounding
+    for (const m of ['Cu', 'Al'] as const) for (const i of ['PVC', 'XLPE'] as const) expect(Math.abs(adiabaticKFormula(m, i) - adiabaticK(m, i))).toBeLessThan(1);
+  });
+
+  it('ambient factors reproduce IEC 60364-5-52 Tables B.52.14 (air) and B.52.15 (ground)', () => {
+    // air, PVC (70 °C): 10…60 °C
+    expect([10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60].map((t) => ambientFactor('PVC', t, 'B1'))).toEqual([1.22, 1.17, 1.12, 1.06, 1, 0.94, 0.87, 0.79, 0.71, 0.61, 0.5]);
+    // air, XLPE (90 °C)
+    expect([20, 40, 50, 60].map((t) => ambientFactor('XLPE', t, 'C'))).toEqual([1.08, 0.91, 0.82, 0.71]);
+    // ground (method D), reference 20 °C, PVC
+    expect([10, 20, 25, 30].map((t) => ambientFactor('PVC', t, 'D1'))).toEqual([1.1, 1, 0.95, 0.89]);
+    expect(ambientFactor('PVC', 75, 'B1')).toBe(0);
+  });
+
+  it('grouping factors (Table B.52.17 item 1), next larger count between rows', () => {
+    expect([1, 2, 3, 4, 5, 6, 9, 20].map(groupingFactor)).toEqual([1, 0.8, 0.7, 0.65, 0.6, 0.57, 0.5, 0.38]);
+    expect(groupingFactor(10)).toBe(0.45);
+    expect(groupingFactor(30)).toBe(0.38);
+  });
+
+  it('derated Iz is used for In ≤ Iz: 16 A on 2.5 mm² passes alone, fails at 40 °C with 3 circuits', () => {
+    const { p, circuit } = oneLoad(2000, 15000, 2.5);
+    const row = { csaMm2: 2.5, material: 'Cu' as const, insulation: 'PVC' as const, installationMethod: 'B1', ampacityA: 24, source: 'user test row' };
+    let q = updateSettings(p, { ampacityTable: [row] });
+    q = updateCircuit(q, circuit.id, { protection: { ...q.circuits[circuit.id].protection, ratingA: 16 } });
+    const alone = calculateCircuit(q, q.circuits[circuit.id]);
+    expect(alone.izA).toBe(24);
+    expect(alone.findings.some((f) => f.code === 'IN_GT_IZ')).toBe(false);
+    const hot = updateCircuit(q, circuit.id, { cable: { ...q.circuits[circuit.id].cable, ambientC: 40, groupedCircuits: 3 } });
+    const r = calculateCircuit(hot, hot.circuits[circuit.id]);
+    expect(r.izA).toBeCloseTo(24 * 0.87 * 0.7, 9); // 14.6 A
+    expect(r.findings.find((f) => f.code === 'IN_GT_IZ')?.status).toBe('error');
+    expect(r.formulae).toContain('Iz = Iz(table) · Ca · Cg');
+  });
+
+  it('k²S² check: 1.5 mm² at a stiff supply is flagged for review with the clearing time it needs; 2.5 mm² at Ze = 1 Ω passes', () => {
+    const { p, circuit } = oneLoad(1000, 10000, 1.5);
+    let q = updateCircuit(p, circuit.id, { protection: { ...circuit.protection, ratingA: 10, curve: 'B' } });
+    q = updateSettings(q, { externalLoopImpedance: 0.1, earthingSystem: 'TN-C-S' });
+    const r = calculateCircuit(q, q.circuits[circuit.id]);
+    const f = r.findings.find((x) => x.code === 'K2S2');
+    expect(f?.status).toBe('review');
+    // I = 2300 A; k²S² = 115²·1.5² = 29.8 kA²s → clearing within 29.8e3 / 2300² s = 5.6 ms
+    const k2s2 = adiabaticK('Cu', 'PVC') ** 2 * 1.5 ** 2;
+    expect(f!.message).toContain(`${((1000 * k2s2) / 2300 ** 2).toFixed(0)} ms`);
+    const { p: p2, circuit: c2 } = oneLoad(1000, 10000, 2.5);
+    let q2 = updateCircuit(p2, c2.id, { protection: { ...c2.protection, ratingA: 16, curve: 'B' } });
+    q2 = updateSettings(q2, { externalLoopImpedance: 1.0, earthingSystem: 'TN-C-S' });
+    const r2 = calculateCircuit(q2, q2.circuits[c2.id]);
+    // I = 230 A ≥ Ia = 80 A; I²·0.1 = 5.29 kA²s < k²S² = 82.7 kA²s
+    expect(r2.findings.some((x) => x.code === 'K2S2')).toBe(false);
+    expect(r2.formulae.some((x) => x.startsWith('k²S² ≥ I²t'))).toBe(true);
   });
 });

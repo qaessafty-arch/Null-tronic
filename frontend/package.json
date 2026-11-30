@@ -1,7 +1,7 @@
 {
   "name": "null-tech-circuit-studio",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "NULL-TECH CIRCUIT STUDIO — electrical engineering design, simulation and visualization",
   "type": "module",
   "scripts": {
@@ -12,6 +12,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "gen:docs": "NTCS_SCRIPTS=1 vitest run",
+    "bench": "NTCS_BENCH=1 vitest run --silent=false",
     "desktop:dev": "tauri dev",
     "desktop:build": "tauri build"
   },

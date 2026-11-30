@@ -20,6 +20,8 @@ Reference data: `shared/engineering-rules/installation-reference.json` (every va
 | RCD on socket circuits | *review* item if no ≤ 30 mA device is recorded | IEC 60364-4-41 411.3.3 (edition/national rules vary) |
 | Earth-fault loop | Zs = Ze + R1+R2 with R1+R2 = L·ρ1·(1/S + 1/S_PE); TN: Zs·Ia ≤ U0 with Ia = 5/10/20 × In (curve B/C/D instantaneous trip); TT: RA·IΔn ≤ 50 V and an RCD present; IT: not evaluated | IEC 60364-4-41 411.4.4, 411.5.3; IEC 60898-1 Table 7. Ze must be entered (measured or declared) — otherwise *not evaluated* |
 | Breaking capacity | U0/Ze at the board ≤ Icn | IEC 60364-4-43 434.5.1; Icn from the device datasheet |
+| Derating of Iz | Iz = Iz(table)·Ca·Cg; Ca = √((θmax − θa)/(θmax − θref)) rounded to 2 decimals (θref 30 °C air, 20 °C ground for methods D); Cg from the bunched row, next larger count between rows | IEC 60364-5-52 Tables B.52.14, B.52.15, B.52.17 item 1 |
+| Thermal withstand (earth fault) | k²S² ≥ I²t with I = U0/Ze at the circuit origin, t = 0.1 s when I ≥ Ia; S = smaller of line and PE; k = 115/143/76/94 (Cu/Al, PVC/XLPE). Failure → *review* with the let-through the cable can take | IEC 60364-4-43 434.5.2, Table 43A; IEC 60898-1 Table 7; formula cross-check IEC 60364-5-54 Annex A |
 | Board | per-phase demand, incomer overload, ways, imbalance, greedy phase-allocation suggestion | 20 % imbalance threshold is an assumption |
 
 Every circuit result lists its formulae, inputs and assumptions (Properties ▸ Calculation details,
@@ -29,7 +31,8 @@ and the Report).
 
 `valid` (within supported checks) · `warning` · `error` · `not-evaluated` · `review`.
 There is no "safe" status. Without Ze the fault-loop check is reported as *not evaluated*;
-line-to-line short circuit, selectivity and thermal withstand are always *not evaluated*.
+line-to-line short circuit and selectivity are always *not evaluated*; thermal withstand below the
+instantaneous-trip current is *not evaluated*.
 
 ## Localisation of rules
 

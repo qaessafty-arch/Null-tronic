@@ -263,7 +263,7 @@ function ScheduleTab() {
                 <td className={`num ${c.dropPct > c.dropLimitPct ? 'st-error' : ''}`}>
                   {c.dropPct.toFixed(2)} / {c.dropLimitPct}
                 </td>
-                <td>{c.izA ?? 'n/e'}</td>
+                <td>{c.izA === null ? 'n/e' : +c.izA.toFixed(1)}</td>
                 <td className={`num ${c.faultLoop?.zs != null && c.faultLoop.maxZs != null && c.faultLoop.zs > c.faultLoop.maxZs ? 'st-error' : ''}`}>{c.faultLoop?.zs != null ? `${c.faultLoop.zs.toFixed(2)} / ${c.faultLoop.maxZs?.toFixed(2) ?? '—'}` : 'n/e'}</td>
                 <td>
                   <StatusIcon status={c.status} /> {c.status}

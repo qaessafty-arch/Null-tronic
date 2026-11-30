@@ -5,7 +5,11 @@ Implementation: `frontend/src/simulation/`.
 ## Method
 
 Modified nodal analysis (Ho, Ruehli & Brennan 1975). Unknowns: node voltages plus branch currents
-of voltage sources, inductors, op-amp outputs and transformers. Dense LU with partial pivoting.
+of voltage sources, inductors, op-amp outputs and transformers. Dense LU with partial pivoting. The factorisation is cached and reused while the matrix is
+unchanged (linear circuits in transient analysis: one factorisation, then an O(n²) substitution per
+step), and linear circuits are solved in one direct solve without a confirming Newton iteration;
+results are bit-identical to refactorising (tests/unit/linalg.test.ts). Run `npm run bench` in
+`frontend/` for timings on your machine.
 
 | Analysis | Algorithm |
 |---|---|

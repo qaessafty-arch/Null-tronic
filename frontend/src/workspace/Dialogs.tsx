@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Dialog, Field } from '../components/Dialog';
 import { store, useStore, log } from '../state/store';
 import { createProject, defaultSheet } from '../project-model/factory';
@@ -17,6 +17,11 @@ import { localAssistant, type AssistantReply } from '../assistant/assistant';
 import { scenePrimitives } from '../drawing/scene';
 import { runSimulation } from '../simulation/run';
 import { compilePlc } from '../simulation/plc';
+import { openExample } from '../education/open-example';
+
+// Animated lessons (stages, player, formulas) load when a lesson is first shown.
+const ExampleLessons = lazy(() => import('../education/lessons/LessonViews').then((m) => ({ default: m.ExampleLessons })));
+const LessonsDialog = lazy(() => import('../education/lessons/LessonViews').then((m) => ({ default: m.LessonsDialog })));
 import { getDef } from '../component-library/library';
 
 function NewProjectDialog() {
@@ -286,28 +291,26 @@ function HandDialog() {
 function ExamplesDialog() {
   const [sel, setSel] = useState(EXAMPLES[0].id);
   const ex = EXAMPLES.find((e) => e.id === sel)!;
-  const open = () => {
-    const p = ex.build();
-    loadProject(p, `${ex.id}.ntcs.json`);
-    const a = ex.analysis;
-    store.set({ dialog: null, sim: { ...store.get().sim, analysis: a.kind, ...(a.kind === 'tran' ? { tstop: a.tstop, steps: a.steps, uic: !!a.uic } : {}), ...(a.kind === 'ac' ? { fstart: a.fstart, fstop: a.fstop, ppd: a.ppd } : {}) } });
-    if (ex.type !== 'installation') setTimeout(() => runSimulation(), 50);
-    else store.set({ view: { ...store.get().view, bottom: true, bottomTab: 'schedule' } });
-  };
+  const open = () => openExample(ex);
   return (
     <Dialog title="Examples & guided tutorials" wide footer={<><button className="btn" onClick={() => store.set({ dialog: null })}>Close</button><button className="btn btn-primary" onClick={open}>Open example</button></>}>
       <div className="examples">
         <ul className="ex-list">
           {EXAMPLES.map((e) => (
-            <li key={e.id} className={e.id === sel ? 'on' : ''} onClick={() => setSel(e.id)}>
-              <b>{e.title}</b>
-              <span className="muted">{e.topic}</span>
+            <li key={e.id} className={e.id === sel ? 'on' : ''}>
+              <button aria-current={e.id === sel} onClick={() => setSel(e.id)} onDoubleClick={() => openExample(e)}>
+                <b>{e.title}</b>
+                <span className="muted">{e.topic}</span>
+              </button>
             </li>
           ))}
         </ul>
         <div className="ex-detail">
           <h3>{ex.title}</h3>
           <p>{ex.summary}</p>
+          <Suspense fallback={<p className="note" role="status">Loading animated lesson…</p>}>
+            <ExampleLessons exampleId={ex.id} />
+          </Suspense>
           <h4>Theory (hand calculation)</h4>
           <ul>{ex.theory.map((t) => <li key={t} className="mono">{t}</li>)}</ul>
           <h4>Steps — build it yourself</h4>
@@ -436,7 +439,7 @@ function AboutDialog() {
       <ul>
         <li>No status ever means “safe” or “compliant”. Fault-loop impedance, disconnection times, short-circuit levels and ampacity tables are not built in.</li>
         <li>Logic gates are zero-delay; generic ICs and microcontrollers are not simulated (reported as “not evaluated”). Op-amps are ideal macro-models.</li>
-        <li>PLC programs: Boolean Structured Text subset only (no timers/counters); no vendor PLC or protocol is emulated.</li>
+        <li>PLC programs: Boolean Structured Text subset with TON/TOF timers and CTU counter (no arithmetic or other function blocks); no vendor PLC or protocol is emulated.</li>
         <li>Cable routes are explicit polylines; automatic routing through trays/conduits is not yet implemented.</li>
         <li>IFC import/export is not implemented.</li>
       </ul>
@@ -477,9 +480,12 @@ function PlcDialog() {
             <li><code>X := expr;</code> assignment (outputs Q…, memory M… or any name)</li>
             <li><code>IF … THEN … ELSIF … ELSE … END_IF;</code></li>
             <li><code>NOT</code> &gt; <code>AND</code>/<code>&amp;</code> &gt; <code>XOR</code> &gt; <code>OR</code>, <code>TRUE</code>, <code>FALSE</code></li>
+            <li><code>VAR T1 : TON; C1 : CTU; END_VAR</code> declares timers / counters</li>
+            <li><code>T1(IN := I0.0, PT := T#2s);</code> on-delay (<code>TOF</code>: off-delay), read <code>T1.Q</code></li>
+            <li><code>C1(CU := I0.1, R := I0.2, PV := 3);</code> up-counter, read <code>C1.Q</code></li>
             <li>Comments <code>(* … *)</code> and <code>// …</code></li>
           </ul>
-          <p className="note">One scan runs per simulation iteration until outputs settle. Timers, counters and arithmetic are not supported yet and are rejected, not ignored. Vendor-neutral: no PLC brand or protocol is emulated.</p>
+          <p className="note">One scan runs per simulation iteration until outputs settle. Timers use simulation time, so run a transient analysis to see them act (resolution = the time step). Arithmetic, comparisons and other function blocks are rejected, not ignored. Vendor-neutral: no PLC brand or protocol is emulated.</p>
         </div>
       </div>
     </Dialog>
@@ -500,6 +506,8 @@ export function Dialogs() {
     case 'assistant': return <AssistantDialog />;
     case 'about': return <AboutDialog />;
     case 'plc': return <PlcDialog />;
+    case 'lessons': return <Suspense fallback={null}><LessonsDialog /></Suspense>;
+    case 'quizzes': return <Suspense fallback={null}><LessonsDialog initialTab="quiz" /></Suspense>;
     default: return null;
   }
 }
