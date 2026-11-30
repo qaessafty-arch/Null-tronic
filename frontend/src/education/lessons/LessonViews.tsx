@@ -67,6 +67,9 @@ export function LessonsDialog({ initialTab = 'lesson' }: { initialTab?: Tab }) {
       }
     >
       <div className="lessons-layout">
+        <select className="list-picker" aria-label="Lesson" value={sel} onChange={(e) => setSel(e.target.value)}>
+          {LESSONS.map((l) => <option key={l.id} value={l.id}>{l.topic} — {l.title}</option>)}
+        </select>
         <ul className="ex-list">
           {LESSONS.map((l) => (
             <li key={l.id} className={l.id === sel ? 'on' : ''}>

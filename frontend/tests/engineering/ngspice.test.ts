@@ -5,6 +5,7 @@ import { toSpice } from '../../src/simulation/spice';
 import { hasNgspice, interp, ngspiceOp, ngspiceTran } from './helpers';
 import { buildNetlist } from '../../src/project-model/connectivity';
 import type { Project } from '../../src/project-model/types';
+import { ProjectBuilder } from '../../src/project-model/builder';
 
 /** SPICE vector for the net a named probe sits on. */
 function probeVector(p: Project, probeName: string): string {
@@ -63,6 +64,27 @@ suite('cross-validation with ngspice', () => {
       const a = interp(ours.time, out.values, t);
       const b = interp(ref.time, ref.data[vec], t);
       expect(Math.abs(a - b)).toBeLessThan(0.02 * Math.max(Math.abs(b), 1));
+    }
+  });
+
+  it('series RLC step response (underdamped) matches ngspice within 0.5 %', () => {
+    const b = new ProjectBuilder('electronic');
+    const v = b.add('vdc', { x: 0, y: 10 }, { voltage: 10 });
+    const r1 = b.add('resistor', { x: 15, y: 5 }, { resistance: 20 });
+    const l1 = b.add('inductor', { x: 30, y: 5 }, { inductance: 10e-3 });
+    const c1 = b.add('capacitor', { x: 40, y: 15 }, { capacitance: 10e-6 }, { rotation: 90 });
+    const pc = b.add('probe', { x: 40, y: 5 }, { name: 'VC' });
+    const g = b.add('ground', { x: 0, y: 25 });
+    b.wire(v, '+', r1, '1').wire(r1, '2', l1, '1').wire(l1, '2', c1, '1').wire(pc, '1', c1, '1').wire(c1, '2', g, '1').wire(v, '-', g, '1');
+    const p = b.build();
+    const ours = runTransient(p, 0.006, 6000, undefined, true) as TranResultView;
+    const vec = probeVector(p, 'VC');
+    const ref = ngspiceTran(toSpice(p, { analysis: { kind: 'tran', tstop: 0.006, step: 1e-6, uic: true } }), [vec]);
+    const out = ours.traces.find((t) => t.name === 'V(VC)')!;
+    for (const t of [0.0003, 0.001, 0.0015, 0.0025, 0.004, 0.0059]) {
+      const a = interp(ours.time, out.values, t);
+      const r = interp(ref.time, ref.data[vec], t);
+      expect(Math.abs(a - r)).toBeLessThan(0.005 * 10);
     }
   });
 

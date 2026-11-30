@@ -14,6 +14,11 @@ def ngspice_available() -> bool:
     return shutil.which("ngspice") is not None
 
 
+# Directives that run commands or read files. ngspice accepts abbreviations (".inc", ".incl"), so
+# match every spelling that starts with the keyword, at the start of a line or after a "+" continuation.
+_FORBIDDEN = re.compile(r"(?im)^[\s+]*(\.(control|endc|inc\w*|lib\w*|osdi\w*|codemodel\w*|exec\w*)\b|(shell|codemodel|pre_\w+|source|load)\b)")
+
+
 def run_operating_point(netlist: str, timeout_s: float = 20.0) -> dict[str, float]:
     """Run `.op` on a netlist (any analysis lines are replaced) and return node voltages / branch currents."""
     if not ngspice_available():
@@ -21,8 +26,8 @@ def run_operating_point(netlist: str, timeout_s: float = 20.0) -> dict[str, floa
     body = re.sub(r"(?im)^\.(op|tran|ac|dc)\b.*$", "", netlist)
     body = re.sub(r"(?im)^\.end\s*$", "", body)
     # refuse control blocks / shell escapes coming from the client
-    if re.search(r"(?im)^\s*\.(control|endc|include|lib)\b|^\s*shell\b", body):
-        raise ValueError("netlist contains directives that are not accepted (.control/.include/.lib/shell)")
+    if _FORBIDDEN.search(body):
+        raise ValueError("netlist contains directives that are not accepted (.control, .inc/.include, .lib, code models, shell)")
     deck = body.rstrip() + "\n.control\nop\nprint all\n.endc\n.end\n"
     with tempfile.TemporaryDirectory() as d:
         path = os.path.join(d, "deck.cir")

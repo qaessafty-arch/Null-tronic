@@ -52,14 +52,18 @@ export function Viewport3D() {
     }
     sceneRef.current = sc;
     activeScene = sc;
+    // test / automation hook (same object as main.tsx's window.__ntcs)
+    const hook = (window as unknown as { __ntcs?: Record<string, unknown> }).__ntcs;
+    if (hook) hook.scene3d = sc;
     const bg = getComputedStyle(canvas).getPropertyValue('--viewport3d-bg').trim() || '#11151a';
     sc.setBackground(bg);
     let raf = 0;
-    const loop = () => {
+    // the loop only draws when the view or the model changed (Scene3D.render), so an idle 3D view costs almost nothing
+    const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
-      sc.render();
+      sc.render(now);
     };
-    loop();
+    raf = requestAnimationFrame(loop);
     const ro = new ResizeObserver(() => {
       const r = wrapRef.current!.getBoundingClientRect();
       sc.resize(r.width, r.height);

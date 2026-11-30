@@ -49,3 +49,8 @@ Teaching animations
   current, not its true speed. Open the linked example to simulate the full circuit.
 - Quiz answers are accepted within ±2 % (±3–5 % where stated, e.g. estimates and the LED model) and in
   the unit asked for; the app does not convert units typed by the learner. Scores are not saved.
+
+Screens
+- Below 1100 px wide the component library and properties open as drawers. Lessons, quizzes,
+  examples and simulation results work on phones; drawing circuits on a phone is possible but
+  cramped, and the editor is designed for a mouse or pen on a tablet or larger.

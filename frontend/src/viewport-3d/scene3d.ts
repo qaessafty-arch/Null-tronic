@@ -70,6 +70,8 @@ export class Scene3D {
     this.controls.enableDamping = true;
     this.transform = new TransformControls(this.perspective, canvas);
     this.scene.add(this.transform.getHelper());
+    // gizmo drags and hover highlights change the picture without moving the camera
+    this.transform.addEventListener('change', () => this.invalidate());
     this.scene.add(this.root, this.selectionHelpers);
     const hemi = new THREE.HemisphereLight('#ffffff', '#3a3f47', 1.1);
     this.sun = new THREE.DirectionalLight('#ffffff', 2.2);
@@ -83,6 +85,7 @@ export class Scene3D {
 
   setBackground(color: string) {
     this.scene.background = new THREE.Color(color);
+    this.invalidate();
   }
 
   resize(w: number, h: number) {
@@ -90,6 +93,7 @@ export class Scene3D {
     this.perspective.aspect = w / Math.max(h, 1);
     this.perspective.updateProjectionMatrix();
     this.updateOrtho(w, h);
+    this.invalidate();
   }
 
   private updateOrtho(w = this.canvas.clientWidth, h = this.canvas.clientHeight) {
@@ -112,20 +116,51 @@ export class Scene3D {
     this.controls.target.copy(target);
     if (on) this.updateOrtho();
     this.controls.update();
+    this.invalidate();
   }
 
-  render() {
-    this.controls.update();
+  /** Request a redraw on the next frame (scene content, materials or size changed). */
+  invalidate() {
+    this.dirty = true;
+  }
+  private dirty = true;
+  private lastFrame = 0;
+  private lastView = new Float64Array(20);
+  private lastCount = -1;
+
+  /**
+   * Draw only when something changed: damping or controls moved the camera, the camera was moved
+   * directly, objects were added or removed, or {@link invalidate} was called. A redraw once a second
+   * is a safety net for changes made without invalidating. Returns true if a frame was drawn.
+   */
+  render(now = performance.now()): boolean {
+    const moved = this.controls.update();
     if (this.camera === this.ortho) {
       // keep orthographic frustum in step with orbit distance
       this.perspective.position.copy(this.ortho.position);
       this.updateOrtho();
     }
+    const v = this.lastView;
+    const p = this.camera.position;
+    const q = this.camera.quaternion;
+    const t = this.controls.target;
+    const view = [p.x, p.y, p.z, q.x, q.y, q.z, q.w, t.x, t.y, t.z];
+    let camChanged = false;
+    for (let i = 0; i < view.length; i++) if (v[i] !== view[i]) camChanged = true;
+    let count = 0;
+    this.scene.traverse(() => count++);
+    if (!(moved || camChanged || this.dirty || count !== this.lastCount || now - this.lastFrame > 1000)) return false;
+    view.forEach((x, i) => (v[i] = x));
+    this.lastCount = count;
+    this.dirty = false;
+    this.lastFrame = now;
     this.renderer.render(this.scene, this.camera);
+    return true;
   }
 
   /** Incremental synchronisation: only changed entities are rebuilt. */
   sync(project: Project, opts: SyncOptions) {
+    this.invalidate();
     const wanted = new Map<Id, { hash: string; build: () => THREE.Object3D | null }>();
     const isInst = project.type === 'installation';
     const simOp = opts.sim && opts.sim.ok && opts.sim.kind === 'op' ? opts.sim : null;

@@ -19,6 +19,8 @@ export function Toolbar() {
   const future = useStore((s) => s.future.length);
   const mode = useStore((s) => s.view.mode);
   const theme = useStore((s) => s.view.theme);
+  const left = useStore((s) => s.view.left);
+  const right = useStore((s) => s.view.right);
   const hand = useStore((s) => s.hand);
   const pending = useStore((s) => s.pending);
   const placeType = useStore((s) => s.placeType);
@@ -77,6 +79,10 @@ export function Toolbar() {
           <Icon name="hand" />
           <span>{handLabel}</span>
         </button>
+        <span className="compact-only">
+          <Btn icon="layers" label="Component library" active={left} onClick={() => setView({ left: !left, right: false })} />
+          <Btn icon="settings" label="Properties" active={right} onClick={() => setView({ right: !right, left: false })} />
+        </span>
         <Btn icon="assistant" label="Engineering assistant" onClick={() => store.set({ dialog: 'assistant' })} />
         <Btn icon={theme === 'dark' ? 'sun' : 'moon'} label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} onClick={() => setView({ themePref: theme === 'dark' ? 'light' : 'dark' })} />
       </div>
