@@ -8,10 +8,14 @@ import { download } from '../app/file-ops';
 import { t } from '../localization/i18n';
 import { runSimulation } from '../simulation/run';
 
+/** Menus whose button is in the right half of the window open towards the left, so they stay on screen. */
+const opensLeft = (button: HTMLElement) => button.getBoundingClientRect().left > document.documentElement.clientWidth / 2;
+
 type Item = { label: string; action?: () => void; key?: string; disabled?: boolean; sep?: boolean; check?: boolean };
 
 export function MenuBar() {
   const [open, setOpen] = useState<string | null>(null);
+  const [alignRight, setAlignRight] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const s = useStore((x) => x);
   useEffect(() => {
@@ -152,11 +156,11 @@ export function MenuBar() {
       </div>
       {Object.entries(menus).map(([name, items]) => (
         <div key={name} className={`menu ${open === name ? 'open' : ''}`}>
-          <button role="menuitem" aria-haspopup="true" aria-expanded={open === name} onClick={() => setOpen(open === name ? null : name)} onPointerEnter={() => open && setOpen(name)}>
+          <button role="menuitem" aria-haspopup="true" aria-expanded={open === name} onClick={(e) => { setAlignRight(opensLeft(e.currentTarget)); setOpen(open === name ? null : name); }} onPointerEnter={(e) => { if (open) { setAlignRight(opensLeft(e.currentTarget)); setOpen(name); } }}>
             {name}
           </button>
           {open === name && (
-            <div className="menu-pop" role="menu">
+            <div className={`menu-pop${alignRight ? ' align-right' : ''}`} role="menu">
               {items.map((it, i) =>
                 it.sep ? (
                   <div key={i} className="sep" />

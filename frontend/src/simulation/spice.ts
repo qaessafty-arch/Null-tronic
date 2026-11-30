@@ -12,7 +12,7 @@ const fmt = (v: number) => {
 };
 
 export interface SpiceOptions {
-  analysis?: { kind: 'op' } | { kind: 'tran'; tstop: number; step: number } | { kind: 'ac'; fstart: number; fstop: number; ppd: number };
+  analysis?: { kind: 'op' } | { kind: 'tran'; tstop: number; step: number; /** start with C and L at zero (SPICE UIC) */ uic?: boolean } | { kind: 'ac'; fstart: number; fstop: number; ppd: number };
   states?: Map<string, boolean>;
 }
 
@@ -102,7 +102,7 @@ export function modelToSpice(project: Project, model: CircuitModel, opts: SpiceO
   lines.push(...[...new Set(models)]);
   const a = opts.analysis ?? { kind: 'op' };
   if (a.kind === 'op') lines.push('.op');
-  if (a.kind === 'tran') lines.push(`.tran ${fmt(a.step)} ${fmt(a.tstop)}`);
+  if (a.kind === 'tran') lines.push(`.tran ${fmt(a.step)} ${fmt(a.tstop)}${a.uic ? ' uic' : ''}`);
   if (a.kind === 'ac') lines.push(`.ac dec ${a.ppd} ${fmt(a.fstart)} ${fmt(a.fstop)}`);
   lines.push('.end');
   return lines.join('\n') + '\n';

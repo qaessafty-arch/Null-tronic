@@ -295,6 +295,9 @@ function ExamplesDialog() {
   return (
     <Dialog title="Examples & guided tutorials" wide footer={<><button className="btn" onClick={() => store.set({ dialog: null })}>Close</button><button className="btn btn-primary" onClick={open}>Open example</button></>}>
       <div className="examples">
+        <select className="list-picker" aria-label="Example" value={sel} onChange={(e) => setSel(e.target.value)}>
+          {EXAMPLES.map((e) => <option key={e.id} value={e.id}>{e.topic} — {e.title}</option>)}
+        </select>
         <ul className="ex-list">
           {EXAMPLES.map((e) => (
             <li key={e.id} className={e.id === sel ? 'on' : ''}>

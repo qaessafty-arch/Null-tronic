@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { MenuBar } from '../workspace/MenuBar';
 import { Toolbar } from '../workspace/Toolbar';
 import { LibraryPanel } from '../workspace/LibraryPanel';
@@ -12,6 +12,7 @@ import { dispatchCommand, keyCombo, loadShortcuts } from '../input-system/input'
 import { autosave, readAutosave } from './file-ops';
 import { isDirty } from '../history/history';
 import { Icon } from '../components/Icon';
+import { ErrorBoundary } from '../components/ErrorBoundary';
 
 // Three.js and the 3D scene load on first use, so the 2D workspace starts faster.
 const Viewport3D = lazy(() => import('../viewport-3d/Viewport3D').then((m) => ({ default: m.Viewport3D })));
@@ -75,8 +76,27 @@ function Toasts() {
   );
 }
 
+/** Narrow screens (tablets in portrait, phones): side panels become drawers over the canvas. */
+const COMPACT_QUERY = '(max-width: 1099px)';
+function useCompact(): boolean {
+  const [compact, setCompact] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(COMPACT_QUERY).matches);
+  useEffect(() => {
+    const mq = window.matchMedia?.(COMPACT_QUERY);
+    if (!mq) return;
+    const on = () => setCompact(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return compact;
+}
+
 export function App() {
   const view = useStore((s) => s.view);
+  const compact = useCompact();
+  // entering compact mode starts with the canvas visible; panels open as drawers on demand
+  useEffect(() => {
+    if (compact) setView({ left: false, right: false, bottom: window.innerHeight > 700 && store.get().view.bottom });
+  }, [compact]);
   const theme = view.theme;
 
   useEffect(() => {
@@ -141,24 +161,25 @@ export function App() {
   const showRight = view.right && !fs;
   const showBottom = view.bottom && !fs;
   return (
-    <div className={`app ${fs ? 'fullscreen' : ''}`}>
-      {!fs && <MenuBar />}
-      {!fs && <Toolbar />}
-      <div className="workspace" style={{ gridTemplateColumns: `${showLeft ? `${view.leftWidth}px 4px` : ''} 1fr ${showRight ? `4px ${view.rightWidth}px` : ''}` }}>
-        {showLeft && <LibraryPanel />}
-        {showLeft && <Splitter dir="x" onDrag={(d) => setView({ leftWidth: Math.min(480, Math.max(180, store.get().view.leftWidth + d)) })} />}
+    <div className={`app ${fs ? 'fullscreen' : ''}${compact ? ' compact' : ''}`}>
+      {!fs && <ErrorBoundary area="Menu" compact><MenuBar /></ErrorBoundary>}
+      {!fs && <ErrorBoundary area="Toolbar" compact><Toolbar /></ErrorBoundary>}
+      <div className="workspace" style={{ gridTemplateColumns: compact ? '1fr' : `${showLeft ? `${view.leftWidth}px 4px` : ''} 1fr ${showRight ? `4px ${view.rightWidth}px` : ''}` }}>
+        {compact && (showLeft || showRight) && <div className="drawer-backdrop" onClick={() => setView({ left: false, right: false })} />}
+        {showLeft && <div className={compact ? 'drawer drawer-left' : 'contents'}><ErrorBoundary area="Component library"><LibraryPanel /></ErrorBoundary></div>}
+        {showLeft && !compact && <Splitter dir="x" onDrag={(d) => setView({ leftWidth: Math.min(480, Math.max(180, store.get().view.leftWidth + d)) })} />}
         <div className="center" style={{ gridTemplateRows: `1fr ${showBottom ? `4px ${view.bottomHeight}px` : ''}` }}>
           <div className={`viewports mode-${view.mode}`}>
             {(view.mode === '2d' || view.mode === 'split') && (
               <div className={`vp-wrap ${view.active === '2d' && view.mode === 'split' ? 'active' : ''}`}>
-                <Viewport2D />
+                <ErrorBoundary area="2D view"><Viewport2D /></ErrorBoundary>
                 <Welcome />
               </div>
             )}
             {(view.mode === '3d' || view.mode === 'split') && (
               <div className={`vp-wrap ${view.active === '3d' && view.mode === 'split' ? 'active' : ''}`}>
                 <Suspense fallback={<div className="viewport loading-3d" role="status">Loading 3D view…</div>}>
-                  <Viewport3D />
+                  <ErrorBoundary area="3D view"><Viewport3D /></ErrorBoundary>
                 </Suspense>
               </div>
             )}
@@ -169,13 +190,13 @@ export function App() {
             )}
           </div>
           {showBottom && <Splitter dir="y" onDrag={(d) => setView({ bottomHeight: Math.min(600, Math.max(120, store.get().view.bottomHeight - d)) })} />}
-          {showBottom && <BottomPanel />}
+          {showBottom && <ErrorBoundary area="Output panel"><BottomPanel /></ErrorBoundary>}
         </div>
-        {showRight && <Splitter dir="x" onDrag={(d) => setView({ rightWidth: Math.min(520, Math.max(220, store.get().view.rightWidth - d)) })} />}
-        {showRight && <PropertiesPanel />}
+        {showRight && !compact && <Splitter dir="x" onDrag={(d) => setView({ rightWidth: Math.min(520, Math.max(220, store.get().view.rightWidth - d)) })} />}
+        {showRight && <div className={compact ? 'drawer drawer-right' : 'contents'}><ErrorBoundary area="Properties panel"><PropertiesPanel /></ErrorBoundary></div>}
       </div>
-      {!fs && <StatusBar />}
-      <Dialogs />
+      {!fs && <ErrorBoundary area="Status bar" compact><StatusBar /></ErrorBoundary>}
+      <ErrorBoundary area="Dialog"><Dialogs /></ErrorBoundary>
       <Toasts />
     </div>
   );

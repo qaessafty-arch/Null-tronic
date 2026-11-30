@@ -11,6 +11,7 @@ import asyncio
 import json
 import logging
 import time
+from urllib.parse import urlsplit
 from dataclasses import dataclass, field
 from typing import Any, AsyncIterator, Iterator
 
@@ -214,10 +215,31 @@ class Service:
             await self.broadcast(self.status())
 
 
+_LOCAL_HOSTS = {"localhost", "127.0.0.1", "[::1]", "::1"}
+# origins of the packaged desktop app (Tauri v2: tauri://localhost on macOS/Linux, http(s)://tauri.localhost on Windows)
+_APP_ORIGINS = {"tauri://localhost", "http://tauri.localhost", "https://tauri.localhost"}
+
+
 def _origin_ok(origin: str | None) -> bool:
+    """Accept non-browser clients, pages served from this machine, and the desktop app only.
+
+    The host is compared exactly: a prefix test would accept e.g. http://localhost.attacker.example.
+    """
     if origin is None:
-        return True  # non-browser client
-    return origin.startswith(("http://localhost", "http://127.0.0.1", "https://localhost", "https://127.0.0.1", "tauri://", "file://"))
+        return True  # non-browser client (browsers always send Origin on WebSocket upgrades)
+    o = origin.strip().lower()
+    if o in _APP_ORIGINS:
+        return True
+    try:
+        u = urlsplit(o)
+    except ValueError:
+        return False
+    if u.scheme not in ("http", "https") or u.username or u.password or u.path not in ("", "/"):
+        return False
+    host = (u.hostname or "").lower()
+    if host == "::1":
+        host = "[::1]"
+    return host in _LOCAL_HOSTS
 
 
 async def run_service(service: Service, host: str = "127.0.0.1", port: int = 8765, ready: asyncio.Event | None = None) -> None:

@@ -116,3 +116,39 @@ def test_simulate_rejects_control_blocks():
         pytest.skip("ngspice not installed")
     with pytest.raises(ValueError):
         run_operating_point("t\nR1 a 0 1k\n.control\nshell rm -rf /\n.endc\n.end\n")
+
+
+def test_origin_check_rejects_lookalike_hosts():
+    from nulltech_backend.server import _origin_ok
+
+    assert _origin_ok(None)
+    for good in ("http://localhost:5173", "https://127.0.0.1", "http://[::1]:8080", "tauri://localhost", "http://tauri.localhost"):
+        assert _origin_ok(good), good
+    for bad in (
+        "http://localhost.attacker.example",
+        "http://127.0.0.1.nip.io",
+        "https://evil.example",
+        "file://",
+        "null",
+        "tauri://evil",
+        "http://user@localhost",
+        "ftp://localhost",
+    ):
+        assert not _origin_ok(bad), bad
+
+
+def test_ngspice_runner_refuses_file_and_command_directives():
+    import pytest
+
+    from nulltech_backend import simulation
+
+    base = "* t\nV1 1 0 1\nR1 1 0 1k\n"
+    for bad in (".inc /etc/passwd", ".INCLUDE x", ".incl x", ".lib x", ".control", "+ .inc x", "shell ls", ".osdi x.osdi", "codemodel x.cm", "source x"):
+        with pytest.raises(ValueError):
+            if not simulation.ngspice_available():
+                # validation happens before ngspice runs; call the filter directly when ngspice is absent
+                if simulation._FORBIDDEN.search(base + bad):
+                    raise ValueError(bad)
+            else:
+                simulation.run_operating_point(base + bad + "\n")
+    assert not simulation._FORBIDDEN.search(base + "C1 1 0 1u\n.model D1N4148 D(Is=2.52n)\n")
