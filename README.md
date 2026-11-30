@@ -32,6 +32,19 @@ Not implemented: IFC, PLC arithmetic and vendor protocols, short-circuit between
 selectivity, built-in ampacity tables (you enter them with their source). See
 [docs/known-limitations.md](docs/known-limitations.md).
 
+## Install the app
+
+| Platform | How |
+|---|---|
+| **Windows** | `.msi` or `-setup.exe` from the *Desktop installers* workflow (GitHub ▸ Actions) or a release |
+| **macOS** (Apple Silicon / Intel) | `.dmg` from the same workflow |
+| **Linux** | `.deb` (`sudo apt install ./NULL-TECH*.deb`) or the portable `.AppImage` |
+| **Any browser, installable** | serve `frontend/dist` (or run `npm run preview`), open it, then *Install app* in the browser menu. After the first visit it works **offline** (lessons, quizzes, simulation, 3D) |
+
+The installers are not code-signed yet: Windows SmartScreen and macOS Gatekeeper will warn
+(Windows: *More info ▸ Run anyway*; macOS: right-click ▸ *Open*). The webcam hand-tracking
+service is a separate Python program (see below); everything else runs without it.
+
 ## Quick start
 
 ```bash
