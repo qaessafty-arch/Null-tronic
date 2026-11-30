@@ -21,6 +21,8 @@ import { openExample } from '../education/open-example';
 
 // Animated lessons (stages, player, formulas) load when a lesson is first shown.
 const ExampleLessons = lazy(() => import('../education/lessons/LessonViews').then((m) => ({ default: m.ExampleLessons })));
+const AccountDialog = lazy(() => import('../account/AccountDialogs').then((m) => ({ default: m.AccountDialog })));
+const AdminDialog = lazy(() => import('../account/AccountDialogs').then((m) => ({ default: m.AdminDialog })));
 const LessonsDialog = lazy(() => import('../education/lessons/LessonViews').then((m) => ({ default: m.LessonsDialog })));
 import { getDef } from '../component-library/library';
 
@@ -510,6 +512,8 @@ export function Dialogs() {
     case 'about': return <AboutDialog />;
     case 'plc': return <PlcDialog />;
     case 'lessons': return <Suspense fallback={null}><LessonsDialog /></Suspense>;
+    case 'account': return <Suspense fallback={null}><AccountDialog /></Suspense>;
+    case 'admin': return <Suspense fallback={null}><AdminDialog /></Suspense>;
     case 'quizzes': return <Suspense fallback={null}><LessonsDialog initialTab="quiz" /></Suspense>;
     default: return null;
   }

@@ -32,6 +32,13 @@ Not implemented: IFC, PLC arithmetic and vendor protocols, short-circuit between
 selectivity, built-in ampacity tables (you enter them with their source). See
 [docs/known-limitations.md](docs/known-limitations.md).
 
+## Accounts (optional server)
+
+`server/` adds accounts with five roles (Super Admin, Administrator, Instructor, Student, Guest),
+e-mail verification, password reset, invitations, an audit log and data export; every permission is
+checked on the server. Run it with `docker compose up` (see [docs/installation/server.md](docs/installation/server.md)).
+Without it, the app works exactly as before, offline.
+
 ## Install the app
 
 | Platform | How |

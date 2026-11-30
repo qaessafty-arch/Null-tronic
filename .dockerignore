@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+frontend/src-tauri
+backend
+docs
+tools
+tests
+examples
+.git
+.github
+.env
+*.log

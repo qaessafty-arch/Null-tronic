@@ -22,11 +22,21 @@ function serviceWorker(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), serviceWorker()],
+  plugins: [
+    react(),
+    serviceWorker(),
+    {
+      name: 'ntcs-dev-server-marker',
+      apply: 'serve',
+      transformIndexHtml: (html) => (process.env.NTCS_SERVER_URL ? html.replace('<head>', '<head>\n    <meta name="ntcs-api" content="same-origin" />') : html),
+    },
+  ],
   resolve: {
     alias: { '@shared': fileURLToPath(new URL('../shared', import.meta.url)) },
   },
-  server: { port: 5173, fs: { allow: ['..'] } },
+  // With NTCS_SERVER_URL set (e.g. http://127.0.0.1:8787), /api goes to the accounts server and the page
+  // is marked so the app uses it; without it the app runs with no server, as the desktop app does.
+  server: { port: 5173, fs: { allow: ['..'] }, ...(process.env.NTCS_SERVER_URL ? { proxy: { '/api': process.env.NTCS_SERVER_URL } } : {}) },
   build: { chunkSizeWarningLimit: 1500 },
   // NTCS_SCRIPTS=1 runs the generators in scripts/ (e.g. the component-library doc) instead of the tests
   // NTCS_BENCH=1 runs the performance benchmark (scripts/bench.perf.ts)

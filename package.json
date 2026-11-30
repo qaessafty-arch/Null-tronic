@@ -9,6 +9,8 @@
     "test:frontend": "npm --prefix frontend run typecheck && npm --prefix frontend test",
     "test:backend": "cd backend && python3 -m pytest -q",
     "test:e2e": "node tests/e2e/workflows.mjs",
+    "test:server": "npm --prefix server test",
+    "server": "npm --prefix server run dev",
     "backend": "cd backend && python3 -m nulltech_backend",
     "backend:demo": "cd backend && python3 -m nulltech_backend --replay demo"
   }

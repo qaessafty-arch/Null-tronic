@@ -1,0 +1,29 @@
+# Local or single-server deployment: the app + accounts server and PostgreSQL.
+#   cp .env.example .env   # then fill it in
+#   docker compose up -d --build
+# Put a TLS-terminating proxy (Caddy, nginx, the host's load balancer) in front for HTTPS.
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ntcs
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ntcs
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ntcs"]
+      interval: 10s
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://ntcs:${POSTGRES_PASSWORD}@db:5432/ntcs
+    ports:
+      - "8787:8787"
+volumes:
+  pgdata:
