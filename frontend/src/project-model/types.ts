@@ -90,6 +90,10 @@ export interface CableSpec {
   installationMethod: string;
   /** Protective-conductor cross-section, mm². null/undefined = same as the phase conductor. */
   peCsaMm2?: number | null;
+  /** Ambient temperature along the route, °C. Undefined = the tables' reference (30 °C air, 20 °C ground). */
+  ambientC?: number | null;
+  /** Number of circuits bunched together along the route (this one included). Undefined = 1. */
+  groupedCircuits?: number | null;
 }
 
 export interface Circuit {

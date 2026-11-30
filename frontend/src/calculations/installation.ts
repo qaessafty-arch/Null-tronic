@@ -114,6 +114,39 @@ export function suggestBreaker(ib: number): number | null {
   return ref.mcbRatedCurrents.values.find((v) => v >= ib - 1e-9) ?? null;
 }
 
+/** k for the k²S² ≥ I²t check: the normative values of IEC 60364-4-43 Table 43A. */
+export function adiabaticK(material: 'Cu' | 'Al', insulation: 'PVC' | 'XLPE'): number {
+  return ref.kFactorTable43A[material][insulation];
+}
+
+/**
+ * The physics behind Table 43A: adiabatic heating from the operating to the final temperature
+ * (IEC 60364-5-54 Annex A, formula A.1): k = √(Qc·(B+20)/ρ20 · ln(1 + (θf − θi)/(B + θi))).
+ */
+export function adiabaticKFormula(material: 'Cu' | 'Al', insulation: 'PVC' | 'XLPE'): number {
+  const m = ref.adiabaticConstants[material];
+  const t = ref.conductorTemperatures[insulation];
+  return Math.sqrt(((m.Qc * (m.B + 20)) / m.rho20) * Math.log(1 + (t.final - t.operating) / (m.B + t.operating)));
+}
+
+/** Ambient-temperature correction of tabulated Iz (IEC 60364-5-52 Tables B.52.14 / B.52.15). */
+export function ambientFactor(insulation: 'PVC' | 'XLPE', ambientC: number, installationMethod: string): number {
+  const a = ref.ambientCorrection;
+  const ground = a.groundMethods.includes(installationMethod.trim().toUpperCase());
+  const tref = ground ? a.referenceGroundC : a.referenceAirC;
+  const tmax = ref.conductorTemperatures[insulation].operating;
+  if (ambientC >= tmax) return 0;
+  return Math.round(Math.sqrt((tmax - ambientC) / (tmax - tref)) * 100) / 100;
+}
+
+/** Grouping correction for circuits bunched together (IEC 60364-5-52 Table B.52.17, item 1). */
+export function groupingFactor(circuits: number): number {
+  const g = ref.groupingFactors;
+  const nC = Math.max(1, Math.round(circuits));
+  const i = g.circuits.findIndex((c) => c >= nC);
+  return i < 0 ? g.factors[g.factors.length - 1] : g.factors[i];
+}
+
 export function lookupAmpacity(project: Project, c: Circuit, csa: number): number | null {
   const row = project.settings.ampacityTable.find(
     (r) => r.material === c.cable.material && r.insulation === c.cable.insulation && r.installationMethod.trim().toUpperCase() === c.cable.installationMethod.trim().toUpperCase() && Math.abs(r.csaMm2 - csa) < 1e-9,
@@ -196,7 +229,8 @@ export function calculateCircuit(project: Project, c: Circuit): CircuitCalc {
     for (const size of ref.nominalCrossSections.values) {
       if (size < minCsa) continue;
       const r = segmentsFor(size);
-      const iz = lookupAmpacity(project, c, size);
+      const izT = lookupAmpacity(project, c, size);
+      const iz = izT === null ? null : izT * (c.cable.ambientC == null ? 1 : ambientFactor(c.cable.insulation, c.cable.ambientC, c.cable.installationMethod)) * groupingFactor(c.cable.groupedCircuits ?? 1);
       const brk = c.protection.ratingA ?? suggestBreaker(ibA);
       const ampOk = iz === null || brk === null || brk <= iz;
       if ((100 * r.drop) / U0 <= limitPct && ampOk) {
@@ -234,13 +268,24 @@ export function calculateCircuit(project: Project, c: Circuit): CircuitCalc {
   }
   if (breakerSource === 'suggested' && breaker !== null) assumptions.push({ text: `Breaker suggested as the smallest IEC 60898-1 rating ≥ Ib (${breaker} A).`, source: ref.mcbRatedCurrents.source });
 
-  // current-carrying capacity
-  const iz = lookupAmpacity(project, c, csa);
+  // current-carrying capacity, corrected for ambient temperature and grouping
+  const izTable = lookupAmpacity(project, c, csa);
+  const ambient = c.cable.ambientC ?? null;
+  const grouped = c.cable.groupedCircuits ?? 1;
+  const ca = ambient === null ? 1 : ambientFactor(c.cable.insulation, ambient, c.cable.installationMethod);
+  const cg = groupingFactor(grouped);
+  const iz = izTable === null ? null : izTable * ca * cg;
   let izSource: ValueSource = iz === null ? 'not-evaluated' : 'user';
+  if (ca !== 1 || cg !== 1) {
+    formulae.push('Iz = Iz(table) · Ca · Cg');
+    assumptions.push({ text: `Iz corrected: Ca = ${ca.toFixed(2)} (${ambient ?? '—'} °C ambient, ${c.cable.insulation}), Cg = ${cg.toFixed(2)} (${grouped} circuit${grouped === 1 ? '' : 's'} bunched).`, source: `${ref.ambientCorrection.source} ${ref.groupingFactors.source}` });
+  }
+  if (ambient !== null && ca === 0) F('AMBIENT_HIGH', 'error', `${c.name}: ambient ${ambient} °C is at or above the ${c.cable.insulation} conductor limit of ${ref.conductorTemperatures[c.cable.insulation].operating} °C.`, ref.conductorTemperatures.source);
+  if (grouped > ref.groupingFactors.circuits[ref.groupingFactors.circuits.length - 1]) F('GROUP_EXTRAPOLATED', 'review', `${c.name}: ${grouped} grouped circuits exceed the table (20); the factor for 20 was used.`, ref.groupingFactors.source);
   if (iz === null) {
     F('IZ_NE', 'not-evaluated', `Current-carrying capacity of ${csa} mm² (${c.cable.material}/${c.cable.insulation}, method ${c.cable.installationMethod}) not evaluated: no matching row in the project ampacity table.`, ref.ampacityTable.source);
-  } else if (breaker !== null && breaker > iz) {
-    F('IN_GT_IZ', 'error', `In = ${breaker} A exceeds Iz = ${iz} A for ${csa} mm².`, 'IEC 60364-4-43, 433.1: In ≤ Iz.');
+  } else if (breaker !== null && breaker > iz + 1e-9) {
+    F('IN_GT_IZ', 'error', `In = ${breaker} A exceeds Iz = ${iz.toFixed(1)} A for ${csa} mm²${ca !== 1 || cg !== 1 ? ` (table ${izTable} A × Ca ${ca.toFixed(2)} × Cg ${cg.toFixed(2)})` : ''}.`, 'IEC 60364-4-43, 433.1: In ≤ Iz.');
   }
   if (iz !== null) izSource = 'user';
 
@@ -289,8 +334,25 @@ export function calculateCircuit(project: Project, c: Circuit): CircuitCalc {
     const ipfBoard = ze > 0 ? U0 / ze : Infinity;
     if (icn === null || icn === undefined) F('ICN_NE', 'not-evaluated', `${c.name}: breaking capacity not entered — prospective fault current at the board ${Number.isFinite(ipfBoard) ? `${(ipfBoard / 1000).toFixed(2)} kA` : '(Ze = 0)'} not compared.`, 'IEC 60898-1 rated short-circuit capacity Icn; IEC 60364-4-43 434.5.1.');
     else if (ipfBoard > icn * 1000) F('ICN_LOW', 'error', `${c.name}: prospective fault current ${(ipfBoard / 1000).toFixed(2)} kA exceeds the ${icn} kA breaking capacity.`, 'IEC 60364-4-43 434.5.1.');
+    // thermal withstand of the line and protective conductors for an earth fault at the start of the circuit
+    // (highest current), cleared in the MCB's instantaneous range: k²S² ≥ I²t with t = 0.1 s (conservative)
+    if (ia !== null && Number.isFinite(ipfBoard) && ipfBoard >= ia) {
+      const k = adiabaticK(c.cable.material, c.cable.insulation);
+      const sMin = Math.min(csa, peCsa);
+      const t = ref.shortCircuitWithstand.instantaneousClearingTime_s;
+      const withstand = (k * sMin) ** 2;
+      const energy = ipfBoard ** 2 * t;
+      formulae.push('k²S² ≥ I²t (adiabatic), I = U0/Ze at the circuit origin, t = 0.1 s (instantaneous MCB range)');
+      assumptions.push({ text: `k = ${k.toFixed(0)} for ${c.cable.material}/${c.cable.insulation} (${ref.conductorTemperatures[c.cable.insulation].operating} → ${ref.conductorTemperatures[c.cable.insulation].final} °C); S = ${sMin} mm² (smaller of line and PE).`, source: ref.kFactorTable43A.source });
+      if (withstand < energy) {
+        const tMaxMs = (1000 * withstand) / ipfBoard ** 2;
+        F('K2S2', 'review', `${c.name}: thermal withstand not shown by the conservative check — k²S² = ${(withstand / 1e3).toFixed(1)} kA²s < I²·0.1 s = ${(energy / 1e3).toFixed(1)} kA²s at ${(ipfBoard / 1000).toFixed(2)} kA. The cable is protected if the breaker's I²t let-through is ≤ ${(withstand / 1e3).toFixed(1)} kA²s (clearing within ${tMaxMs.toFixed(0)} ms); confirm with the datasheet / energy class.`, ref.shortCircuitWithstand.source);
+      }
+    } else if (ia !== null && Number.isFinite(ipfBoard) && ipfBoard < ia) {
+      F('K2S2_NE', 'not-evaluated', `${c.name}: fault current ${ipfBoard.toFixed(0)} A is below the instantaneous trip current; thermal withstand needs the device time-current curve.`, ref.shortCircuitWithstand.source);
+    }
   }
-  F('SC_NE', 'not-evaluated', 'Short-circuit current between live conductors, selectivity and cable thermal withstand (k²S²) are not evaluated.', 'IEC 60364-4-43 434/435.');
+  F('SC_NE', 'not-evaluated', 'Short-circuit current between live conductors and selectivity are not evaluated.', 'IEC 60364-4-43 434/435.');
 
   if (!board) F('NO_BOARD', 'error', `${c.name} has no distribution board.`);
   return {

@@ -1,7 +1,7 @@
 # Roadmap
 
 1. **Safety calculations** (done: Zs / TN / TT, breaking capacity): next IT systems, line-to-line
-   short-circuit, selectivity, k²S² thermal withstand, grouping/ambient derating with user-sourced tables.
+   short-circuit, selectivity, thermal withstand below the instantaneous range (time-current curves), more grouping arrangements (done: k²S² for earth faults, ambient and bunched-grouping derating).
 2. **Routing** (done: trays): conduits, tray fill ratios, multi-level containment.
 3. **Digital simulation** (done: zero-delay gates): event-driven timing, flip-flops; adaptive
    transient timestep; ngspice as an optional in-app engine.

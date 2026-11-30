@@ -260,6 +260,12 @@ function CircuitProps({ circuit, project }: { circuit: Circuit; project: Project
           {refData.nominalCrossSections.values.map((v) => <option key={v} value={v}>{v} mm²</option>)}
         </select>
       </Row>
+      <Row label="Ambient temperature" badge={circuit.cable.ambientC == null ? undefined : 'user'} hint="°C along the route; empty = table reference (30 °C air, 20 °C ground)">
+        <CommitInput mono value={circuit.cable.ambientC == null ? '' : String(circuit.cable.ambientC)} onCommit={(v) => up('ambient temperature', { cable: { ...circuit.cable, ambientC: v.trim() === '' || !isFinite(+v) ? null : +v } })} />
+      </Row>
+      <Row label="Grouped circuits" badge={(circuit.cable.groupedCircuits ?? 1) > 1 ? 'user' : undefined} hint="Circuits bunched together, this one included (IEC 60364-5-52 Table B.52.17)">
+        <CommitInput mono value={String(circuit.cable.groupedCircuits ?? 1)} onCommit={(v) => isFinite(+v) && up('grouping', { cable: { ...circuit.cable, groupedCircuits: Math.max(1, Math.round(+v)) } })} />
+      </Row>
       <Row label="Breaking capacity Icn" hint="From the protective device datasheet">
         <CommitInput mono value={circuit.protection.breakingCapacitykA == null ? '' : String(circuit.protection.breakingCapacitykA)} onCommit={(v) => up('breaking capacity', { protection: { ...circuit.protection, breakingCapacitykA: v.trim() === '' ? null : Math.max(0, +v) } })} />
       </Row>
@@ -282,7 +288,7 @@ function CircuitProps({ circuit, project }: { circuit: Circuit; project: Project
         <div>
           ΔU <b>{calc.dropPct.toFixed(2)} %</b> ({calc.dropV.toFixed(2)} V) / limit {calc.dropLimitPct} %
         </div>
-        <div>Iz: {calc.izA !== null ? `${calc.izA} A` : 'not evaluated (no ampacity row)'}</div>
+        <div>Iz: {calc.izA !== null ? `${+calc.izA.toFixed(1)} A` : 'not evaluated (no ampacity row)'}</div>
         {calc.faultLoop && (
           <div>
             R1+R2 {Number.isFinite(calc.faultLoop.r1r2) ? `${calc.faultLoop.r1r2.toFixed(3)} Ω` : '—'} · Zs {calc.faultLoop.zs != null ? <b>{calc.faultLoop.zs.toFixed(3)} Ω</b> : 'n/e (enter Ze)'}
