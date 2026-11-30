@@ -37,7 +37,7 @@ selectivity, built-in ampacity tables (you enter them with their source). See
 | Platform | How |
 |---|---|
 | **Windows** | `.msi` or `-setup.exe` from the *Desktop installers* workflow (GitHub ▸ Actions) or a release |
-| **macOS** (Apple Silicon / Intel) | `.dmg` from the same workflow |
+| **macOS** (Apple Silicon and Intel, one universal app) | `.dmg` from the same workflow |
 | **Linux** | `.deb` (`sudo apt install ./NULL-TECH*.deb`) or the portable `.AppImage` |
 | **Any browser, installable** | serve `frontend/dist` (or run `npm run preview`), open it, then *Install app* in the browser menu. After the first visit it works **offline** (lessons, quizzes, simulation, 3D) |
 

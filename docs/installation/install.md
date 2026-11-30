@@ -43,7 +43,7 @@ the cross-validation tests (skipped, not passed, when absent).
 - Locally: `cd frontend && npx tauri build` builds the installers for the current OS
   (Linux: `.deb` and `.AppImage`, verified; the `.deb` installs to `/usr/bin/null-tech-circuit-studio`).
 - All platforms: the **Desktop installers** workflow (`.github/workflows/desktop.yml`) builds
-  Windows (`.msi`, NSIS `.exe`), macOS (`.dmg`, Apple Silicon and Intel) and Linux on GitHub's
+  Windows (`.msi`, NSIS `.exe`), macOS (one universal `.dmg` for Apple Silicon and Intel) and Linux on GitHub's
   runners. Run it from Actions ▸ *Desktop installers* ▸ *Run workflow*, or push a tag `v0.2.0` to
   attach the installers to a draft release. Builds are unsigned until signing certificates are added.
 - Web: `npm run build` also emits `manifest.webmanifest` and a service worker (`sw.js`, generated
