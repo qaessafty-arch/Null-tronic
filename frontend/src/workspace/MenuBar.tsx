@@ -133,6 +133,7 @@ export function MenuBar() {
     [t('menu.help')]: [
       { label: 'Examples & tutorials…', action: () => store.set({ dialog: 'examples' }) },
       { label: 'Animated lessons…', action: () => store.set({ dialog: 'lessons' }) },
+      { label: 'Quizzes…', action: () => store.set({ dialog: 'quizzes' }) },
       { label: 'Gesture guide…', action: () => store.set({ dialog: 'hand' }) },
       { label: 'Keyboard shortcuts…', action: () => store.set({ dialog: 'shortcuts' }) },
       { label: 'About, scope & limitations…', action: () => store.set({ dialog: 'about' }) },

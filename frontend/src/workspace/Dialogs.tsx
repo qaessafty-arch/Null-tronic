@@ -507,6 +507,7 @@ export function Dialogs() {
     case 'about': return <AboutDialog />;
     case 'plc': return <PlcDialog />;
     case 'lessons': return <Suspense fallback={null}><LessonsDialog /></Suspense>;
+    case 'quizzes': return <Suspense fallback={null}><LessonsDialog initialTab="quiz" /></Suspense>;
     default: return null;
   }
 }

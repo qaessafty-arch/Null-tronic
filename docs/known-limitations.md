@@ -47,3 +47,5 @@ Teaching animations
   transistor lesson, resistive voltage drop at unity power factor). The numbers are computed, but
   switching times are slowed down and the moving dots show the direction and relative size of the
   current, not its true speed. Open the linked example to simulate the full circuit.
+- Quiz answers are accepted within ±2 % (±3–5 % where stated, e.g. estimates and the LED model) and in
+  the unit asked for; the app does not convert units typed by the learner. Scores are not saved.

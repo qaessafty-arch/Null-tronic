@@ -26,6 +26,7 @@ webcam hand tracking.
 | Desktop app (Tauri v2, native save/open dialogs) | ✅ builds & launches on Linux; installers not yet produced |
 | Examples & tutorials (16), lab/engineering report | ✅ |
 | **Animated lessons** for every subject (12: Ohm's law, Kirchhoff, diodes/LEDs, transistor switch, RC transients, rectifier, op-amp, seal-in control, PLC scan/TON, logic gates, voltage drop, earth-fault loop): play/pause/scrub/speed, live sliders, captions; values from the same formulas as the simulator | ✅ tested against hand calculations |
+| **Quizzes** for every subject (12 quizzes, 45 questions; numeric and multiple choice, new random values on each attempt): after each answer the correct answer and a step-by-step worked solution, score at the end | ✅ every question checked over 300 random value sets |
 
 Not implemented: IFC, PLC arithmetic and vendor protocols, short-circuit between live conductors,
 selectivity, built-in ampacity tables (you enter them with their source). See
@@ -48,7 +49,7 @@ python -m nulltech_backend            # webcam 0, ws://127.0.0.1:8765
 python -m nulltech_backend --replay demo   # no camera: scripted synthetic hand
 ```
 
-In the app: **Help ▸ Examples & tutorials** opens real, simulatable projects (each with its animated lesson), **Help ▸ Animated lessons** lists every lesson by subject; the hand icon in the
+In the app: **Help ▸ Examples & tutorials** opens real, simulatable projects (each with its animated lesson), **Help ▸ Animated lessons** lists every lesson by subject and **Help ▸ Quizzes** opens the quiz for each; the hand icon in the
 toolbar connects the tracking service.
 
 ## Repository layout
