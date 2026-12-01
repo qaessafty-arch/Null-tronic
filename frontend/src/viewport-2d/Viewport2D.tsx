@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { store, setView, useStore } from '../state/store';
+import { PART_MIME } from '../workspace/LibraryPanel';
 import { dispatchPointer, registerAdapter, type InputSource } from '../input-system/input';
 import { primitiveBounds, isEmptyBounds } from '../drawing/primitives';
 import { scenePrimitives } from '../drawing/scene';
@@ -161,7 +162,25 @@ export function Viewport2D() {
   const rightDown = useRef<{ x: number; y: number; moved: boolean } | null>(null);
 
   return (
-    <div ref={wrapRef} className="viewport viewport-2d" data-testid="viewport-2d" onPointerEnter={() => setView({ active: '2d' })}>
+    <div ref={wrapRef} className="viewport viewport-2d" data-testid="viewport-2d" onPointerEnter={() => setView({ active: '2d' })}
+        onDragOver={(e) => {
+          if (e.dataTransfer.types.includes(PART_MIME)) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'copy';
+          }
+        }}
+        onDrop={(e) => {
+          const type = e.dataTransfer.getData(PART_MIME);
+          if (!type) return;
+          e.preventDefault();
+          // drop = place once at the drop point through the normal placement path (snap, history), the tool is restored on dragend
+          store.set({ tool: 'place', placeType: type, placeRotation: 0 });
+          const world = toWorld(viewRef.current, local(e));
+          const base = { world, source: 'mouse' as const, button: 0, shift: false, ctrl: false, alt: false, tolerance: 8 / viewRef.current.scale, detail: 1 };
+          dispatchPointer({ ...base, phase: 'down' });
+          dispatchPointer({ ...base, phase: 'up' });
+          canvasRef.current?.focus(); // the library item's dragend restores the previous tool
+        }}>
       <canvas
         ref={canvasRef}
         tabIndex={0}

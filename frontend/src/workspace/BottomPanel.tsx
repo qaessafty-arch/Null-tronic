@@ -195,6 +195,7 @@ function SimulationTab() {
           {scope ? <Oscilloscope key={r.timestamp} r={r} /> : <>
           <Waveform x={r.time} xUnit="s" series={r.traces.filter((t) => t.unit === 'V').map((t) => ({ name: t.name, values: t.values, unit: 'V' }))} />
           {r.traces.some((t) => t.unit === 'A') && <Waveform x={r.time} xUnit="s" series={r.traces.filter((t) => t.unit === 'A').map((t) => ({ name: t.name, values: t.values, unit: 'A' }))} />}
+          {r.traces.some((t) => t.unit === 'rad/s') && <Waveform x={r.time} xUnit="s" series={r.traces.filter((t) => t.unit === 'rad/s').map((t) => ({ name: t.name, values: t.values, unit: 'rad/s' }))} />}
           </>}
           <FindingList findings={r.findings} />
         </>

@@ -35,6 +35,26 @@ export type Element =
   | { kind: 'XF'; name: string; cid: Id; p1: number; p2: number; s1: number; s2: number; ratio: number; br: number }
   | { kind: 'SW'; name: string; cid: Id; a: number; b: number; ron: number; roff: number; stateKey: string; invert: boolean };
 
+/** DC motor sub-circuit: terminals, the armature-inductor element index, and the speed node (volts = rad/s). */
+export interface MotorInfo {
+  cid: Id;
+  name: string;
+  a: number;
+  b: number;
+  inductor: number;
+  speedNode: number;
+  k: number;
+}
+
+/** LDR power-law resistance R = R10·(E/10 lx)^−γ, limited to the dark resistance. */
+export function ldrResistance(lux: number, r10: number, gamma: number, rDark: number): number {
+  return Math.min(rDark, r10 * Math.pow(Math.max(lux, 1e-3) / 10, -gamma));
+}
+/** NTC B-parameter model R = R25·exp(B·(1/T − 1/298.15 K)), T in °C. */
+export function ntcResistance(tempC: number, r25: number, beta: number): number {
+  return r25 * Math.exp(beta * (1 / (tempC + 273.15) - 1 / 298.15));
+}
+
 export interface CoilInfo {
   cid: Id;
   stateKey: string;
@@ -83,6 +103,7 @@ export interface CircuitModel {
   plcInputs: { cid: Id; node: number; threshold: number; address: string }[];
   plcOutputs: { cid: Id; address: string; stateKey: string }[];
   gates: GateInfo[];
+  motors: MotorInfo[];
   /** Compiled PLC program (null when none is entered). */
   plc: PlcProgram | null;
   plcError: string | null;
@@ -144,6 +165,7 @@ export function buildCircuit(project: Project): CircuitModel {
   const plcInputs: CircuitModel['plcInputs'] = [];
   const plcOutputs: CircuitModel['plcOutputs'] = [];
   const gates: GateInfo[] = [];
+  const motors: MotorInfo[] = [];
 
   const node = (c: ComponentInstance, pinId: string): number => {
     const net = netlist.pinNet.get(pinKey(c.id, pinId));
@@ -177,6 +199,44 @@ export function buildCircuit(project: Project): CircuitModel {
       case 'resistor':
         elements.push({ kind: 'R', name, cid: c.id, a: node(c, '1'), b: node(c, '2'), r: Math.max(num(pr.resistance, 1000), 1e-9) });
         break;
+      case 'potentiometer': {
+        const rt = Math.max(num(pr.resistance, 10000), 1e-3);
+        const x = Math.min(1, Math.max(0, num(pr.position, 0.5)));
+        // a wiper at the very end still has a small contact resistance (avoids a singular zero)
+        elements.push({ kind: 'R', name: `${name}.1W`, cid: c.id, a: node(c, '1'), b: node(c, 'W'), r: Math.max(rt * x, 1e-3), role: 'rs' });
+        elements.push({ kind: 'R', name: `${name}.W2`, cid: c.id, a: node(c, 'W'), b: node(c, '2'), r: Math.max(rt * (1 - x), 1e-3), role: 'rs' });
+        break;
+      }
+      case 'ldr':
+        elements.push({ kind: 'R', name, cid: c.id, a: node(c, '1'), b: node(c, '2'), r: ldrResistance(num(pr.illuminance, 100), num(pr.r10, 20000), num(pr.gamma, 0.7), num(pr.rDark, 1e6)) });
+        break;
+      case 'ntc':
+        elements.push({ kind: 'R', name, cid: c.id, a: node(c, '1'), b: node(c, '2'), r: ntcResistance(num(pr.temperature, 25), num(pr.r25, 10000), num(pr.beta, 3950)) });
+        break;
+      case 'dc_motor': {
+        // Mobility analogue: speed ω is the voltage of an internal node, torque is current into it.
+        // Ra → La → ideal transformer (n = k: back-EMF = k·ω, torque = k·i); J ↔ capacitor,
+        // friction b ↔ conductance, load torque ↔ current drawn from the speed node.
+        const k = Math.max(num(pr.k, 0.02), 1e-6);
+        const n1 = numNodes++;
+        nodeNames.push(`${name}#ra`);
+        const n2 = numNodes++;
+        nodeNames.push(`${name}#la`);
+        const w = numNodes++;
+        nodeNames.push(`${name}#speed`);
+        const a = node(c, '+');
+        const b = node(c, '-');
+        elements.push({ kind: 'R', name: `${name}.Ra`, cid: c.id, a, b: n1, r: Math.max(num(pr.ra, 2), 1e-6), role: 'rs' });
+        const li = elements.length;
+        elements.push({ kind: 'L', name, cid: c.id, a: n1, b: n2, l: Math.max(num(pr.la, 1e-3), 1e-9), br: branch() });
+        elements.push({ kind: 'XF', name: `${name}.emf`, cid: c.id, p1: n2, p2: b, s1: w, s2: -1, ratio: k, br: branch() });
+        elements.push({ kind: 'C', name: `${name}.J`, cid: c.id, a: w, b: -1, c: Math.max(num(pr.j, 1e-5), 1e-12) });
+        elements.push({ kind: 'R', name: `${name}.b`, cid: c.id, a: w, b: -1, r: 1 / Math.max(num(pr.b, 1e-5), 1e-12), role: 'rs' });
+        const tl = num(pr.loadTorque, 0);
+        if (tl !== 0) elements.push({ kind: 'I', name: `${name}.TL`, cid: c.id, a: -1, b: w, dc: tl });
+        motors.push({ cid: c.id, name, a, b, inductor: li, speedNode: w, k });
+        break;
+      }
       case 'lamp':
         elements.push({ kind: 'R', name, cid: c.id, a: node(c, 'X1'), b: node(c, 'X2'), r: Math.max(num(pr.resistance, 240), 1e-9), role: 'load' });
         break;
@@ -372,5 +432,5 @@ export function buildCircuit(project: Project): CircuitModel {
       plcError = (e as Error).message;
     }
   }
-  return { netlist, nodeOf, nodeNames, numNodes, numBranches, elements, coils, initialStates, unsupported, hasGround, plcInputs, plcOutputs, gates, plc, plcError };
+  return { netlist, nodeOf, nodeNames, numNodes, numBranches, elements, coils, initialStates, unsupported, hasGround, plcInputs, plcOutputs, gates, motors, plc, plcError };
 }

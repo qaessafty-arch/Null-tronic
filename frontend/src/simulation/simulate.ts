@@ -29,9 +29,10 @@ export interface OpResult {
   timestamp: string;
 }
 
+export type TraceUnit = 'V' | 'A' | 'rad/s';
 export interface Trace {
   name: string;
-  unit: 'V' | 'A';
+  unit: TraceUnit;
   values: Float64Array;
 }
 
@@ -288,6 +289,30 @@ function componentResults(project: Project, model: CircuitModel, x: Float64Array
     r.extra = { ...(r.extra ?? {}), inputs: g.inputs.map((n, i) => `${'AB'[i]}=${(states.get(`gin:${g.cid}:${i}`) ?? false) ? 1 : 0} (${V(x, n).toFixed(2)} V)`).join(', '), output: r.state ? 'HIGH' : 'LOW' };
   }
   for (const o of model.plcOutputs) get(o.cid).state = states.get(o.stateKey) ?? false;
+  // DC motors: terminal quantities and mechanical state (speed node voltage = ω in rad/s)
+  for (const mo of model.motors) {
+    const r = get(mo.cid);
+    const L = model.elements[mo.inductor] as Extract<Element, { kind: 'L' }>;
+    const i = x[model.numNodes + L.br];
+    const w = V(x, mo.speedNode);
+    r.voltage = V(x, mo.a) - V(x, mo.b);
+    r.current = i;
+    r.power = r.voltage * i;
+    r.extra = { 'speed (rad/s)': w, 'speed (rpm)': (w * 60) / (2 * Math.PI), 'torque (N·m)': mo.k * i, 'back-EMF (V)': mo.k * w, 'mechanical power (W)': mo.k * i * w };
+    r.state = Math.abs(w) > 1e-3;
+  }
+  // potentiometers: voltage across the whole track and the wiper voltage
+  for (const c of Object.values(project.components)) {
+    if (c.type !== 'potentiometer') continue;
+    const at = (pin: string) => {
+      const net = model.netlist.pinNet.get(`p:${c.id}:${pin}`);
+      const n = net === undefined ? undefined : model.nodeOf.get(net);
+      return n === undefined ? 0 : V(x, n);
+    };
+    const r = get(c.id);
+    r.voltage = at('1') - at('2');
+    r.extra = { 'wiper (V)': at('W') };
+  }
   for (const p of model.plcInputs) {
     const v = V(x, p.node);
     get(p.cid).voltage = v;
@@ -374,8 +399,8 @@ export function runOperatingPoint(project: Project, states?: Map<string, boolean
   }
 }
 
-function elementTraceSources(project: Project, model: CircuitModel): { name: string; unit: 'V' | 'A'; get: (x: Float64Array) => number }[] {
-  const traces: { name: string; unit: 'V' | 'A'; get: (x: Float64Array) => number }[] = [];
+function elementTraceSources(project: Project, model: CircuitModel): { name: string; unit: TraceUnit; get: (x: Float64Array) => number }[] {
+  const traces: { name: string; unit: TraceUnit; get: (x: Float64Array) => number }[] = [];
   const probeNets = new Set<string>();
   for (const c of Object.values(project.components)) {
     if (c.type !== 'probe') continue;
@@ -393,6 +418,10 @@ function elementTraceSources(project: Project, model: CircuitModel): { name: str
   }
   for (const e of model.elements) {
     if (e.kind === 'V' && e.meter) traces.push({ name: `I(${e.name})`, unit: 'A', get: (x) => x[model.numNodes + e.br] });
+    if (e.kind === 'L' && model.motors.some((m) => m.cid === e.cid)) {
+      const mo = model.motors.find((m) => m.cid === e.cid)!;
+      traces.push({ name: `speed(${mo.name})`, unit: 'rad/s', get: (x) => V(x, mo.speedNode) });
+    }
     if (e.kind === 'L') traces.push({ name: `I(${e.name})`, unit: 'A', get: (x) => x[model.numNodes + e.br] });
     if (e.kind === 'V' && !e.meter && e.wave) traces.push({ name: `I(${e.name})`, unit: 'A', get: (x) => -x[model.numNodes + e.br] });
   }
