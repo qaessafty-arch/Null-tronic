@@ -7,6 +7,7 @@ import { serializeProject } from '../project-model/serialization';
 import { download } from '../app/file-ops';
 import { t } from '../localization/i18n';
 import { runSimulation } from '../simulation/run';
+import { hasPermission, useAccount } from '../account/api';
 
 /** Menus whose button is in the right half of the window open towards the left, so they stay on screen. */
 const opensLeft = (button: HTMLElement) => button.getBoundingClientRect().left > document.documentElement.clientWidth / 2;
@@ -16,6 +17,7 @@ type Item = { label: string; action?: () => void; key?: string; disabled?: boole
 export function MenuBar() {
   const [open, setOpen] = useState<string | null>(null);
   const [alignRight, setAlignRight] = useState(false);
+  const account = useAccount();
   const ref = useRef<HTMLDivElement>(null);
   const s = useStore((x) => x);
   useEffect(() => {
@@ -134,6 +136,16 @@ export function MenuBar() {
       { label: '3D: STL', action: () => void export3D('stl') },
       { label: 'Native project (.ntcs.json)', action: () => download(`${s.project.meta.name.replace(/\W+/g, '-').toLowerCase() || 'project'}.ntcs.json`, serializeProject(s.project), 'application/json') },
     ],
+    Account:
+      account.server === 'offline'
+        ? [{ label: 'Accounts (server not connected)…', action: () => store.set({ dialog: 'account' }) }]
+        : account.user
+          ? [
+              { label: `Signed in: ${account.user.email}`, action: () => store.set({ dialog: 'account' }) },
+              { label: 'Account settings…', action: () => store.set({ dialog: 'account' }) },
+              ...(hasPermission(account.user, 'users.read') ? [{ label: 'Administration…', action: () => store.set({ dialog: 'admin' }) }] : []),
+            ]
+          : [{ label: 'Sign in or create an account…', action: () => store.set({ dialog: 'account' }) }],
     [t('menu.help')]: [
       { label: 'Examples & tutorials…', action: () => store.set({ dialog: 'examples' }) },
       { label: 'Animated lessons…', action: () => store.set({ dialog: 'lessons' }) },

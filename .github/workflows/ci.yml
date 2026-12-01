@@ -16,3 +16,36 @@ jobs:
       - run: npm run test:backend
       - run: npm run build
       - run: npm i --no-save playwright@1 && npx playwright install --with-deps chromium && npm run test:e2e
+
+  server:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_USER: ntcs, POSTGRES_PASSWORD: ntcs, POSTGRES_DB: ntcs_test }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U ntcs" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: server/package-lock.json }
+      - run: npm ci --prefix server
+      - run: npm --prefix server run typecheck
+      - run: npm --prefix server test
+        env: { TEST_DATABASE_URL: 'postgres://ntcs:ntcs@localhost:5432/ntcs_test' }
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the app + server image
+        run: docker build -t ntcs .
+      - name: Start it against PostgreSQL and check health
+        run: |
+          docker network create ntcs
+          docker run -d --name db --network ntcs -e POSTGRES_USER=ntcs -e POSTGRES_PASSWORD=ntcs -e POSTGRES_DB=ntcs postgres:16
+          for i in $(seq 1 30); do docker exec db pg_isready -U ntcs && break; sleep 2; done
+          docker run -d --name app --network ntcs -p 8787:8787 -e DATABASE_URL=postgres://ntcs:ntcs@db:5432/ntcs -e PUBLIC_URL=http://localhost:8787 -e SUPER_ADMIN_EMAIL=ci@example.org -e COOKIE_SECURE=false ntcs
+          for i in $(seq 1 30); do curl -fs http://localhost:8787/api/health && break; sleep 2; done
+          curl -fs http://localhost:8787/ | grep -q "NULL-TECH"
+          docker logs app | grep -q "Super Admin account created"

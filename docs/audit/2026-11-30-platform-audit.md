@@ -106,3 +106,15 @@ workflows, TypeScript and production build clean.
 
 Still open from §2: A2–A5, all functional gaps, V1–V4, and the server-side architecture (needs the owner's
 decisions listed in §2 *Architecture*).
+
+## 5. Phase 6 progress (accounts and roles)
+
+Done: `server/` (Fastify + PostgreSQL) with registration, e-mail verification, sign-in sessions, password
+reset and change, invitations, five roles with server-side checks, suspension, deletion, data export,
+rate limiting, lockout, CSRF and header protection, audit log, Super Admin bootstrap from
+`SUPER_ADMIN_EMAIL`; in-app Account and Administration dialogs; Docker image and compose file.
+Verified by 17 server tests against PostgreSQL and a browser run of the full flow.
+
+Open in Phase 6: platform settings and system monitoring pages for the Super Admin, security-policy
+settings (session length, verification) in the UI, per-instructor classrooms (comes with courses).
+Needs the owner: the host and the SMTP provider (see docs/installation/server.md).

@@ -8,3 +8,4 @@ __pycache__/
 *.egg-info/
 test-results/
 .DS_Store
+.env

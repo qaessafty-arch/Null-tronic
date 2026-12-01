@@ -7,7 +7,7 @@ import { BottomPanel } from '../workspace/BottomPanel';
 import { StatusBar } from '../workspace/StatusBar';
 import { Dialogs } from '../workspace/Dialogs';
 import { Viewport2D } from '../viewport-2d/Viewport2D';
-import { store, useStore, setView, resolveTheme, saveThemePref } from '../state/store';
+import { store, useStore, setView, resolveTheme, saveThemePref, log } from '../state/store';
 import { dispatchCommand, keyCombo, loadShortcuts } from '../input-system/input';
 import { autosave, readAutosave } from './file-ops';
 import { isDirty } from '../history/history';
@@ -93,6 +93,27 @@ function useCompact(): boolean {
 export function App() {
   const view = useStore((s) => s.view);
   const compact = useCompact();
+  // account server (optional): who is signed in, and one-time links from e-mails (#verify= / #reset=)
+  useEffect(() => {
+    const handleLink = async () => {
+      if (!/^#(verify|reset)=/.test(location.hash)) return;
+      const api = await import('../account/api');
+      const { takeLinkToken, openReset } = await import('../account/AccountDialogs');
+      const l = takeLinkToken();
+      if (!l) return;
+      if (l.kind === 'reset') openReset(l.token);
+      else
+        api.api('POST', '/api/auth/verify', { token: l.token }).then(
+          () => { log('info', 'E-mail address confirmed. You can sign in now.', true); store.set({ dialog: 'account' }); },
+          (e: Error) => log('error', e.message, true),
+        );
+    };
+    void import('../account/api').then((api) => api.refreshAccount()).then(handleLink);
+    // a link opened in a tab where the app is already running only changes the hash
+    const onHash = () => void handleLink();
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
   // entering compact mode starts with the canvas visible; panels open as drawers on demand
   useEffect(() => {
     if (compact) setView({ left: false, right: false, bottom: window.innerHeight > 700 && store.get().view.bottom });
