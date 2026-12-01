@@ -16,6 +16,10 @@ export interface Wave {
   freq: number;
   offset: number;
   phaseDeg: number;
+  /** default 'sine'. square: offset ± amp; triangle: offset ± amp; pulse: offset … offset + amp */
+  shape?: 'sine' | 'square' | 'triangle' | 'pulse';
+  /** fraction of the period at the high level (square and pulse), 0…1 */
+  duty?: number;
 }
 
 export type Element =
@@ -93,6 +97,19 @@ const num = (v: PropertyValue | undefined, d: number): number => {
   return d;
 };
 
+/** Instantaneous value of a source waveform at time t (s). */
+export function waveAt(w: Wave, t: number): number {
+  const shape = w.shape ?? 'sine';
+  if (shape === 'sine') return w.offset + w.amp * Math.sin(2 * Math.PI * w.freq * t + (w.phaseDeg * Math.PI) / 180);
+  if (!(w.freq > 0)) return w.offset;
+  const ph = (((t * w.freq + w.phaseDeg / 360) % 1) + 1) % 1; // position in the period, 0…1
+  const duty = w.duty ?? 0.5;
+  if (shape === 'square') return w.offset + (ph < duty ? w.amp : -w.amp);
+  if (shape === 'pulse') return w.offset + (ph < duty ? w.amp : 0);
+  // triangle: −A at the start of the period, +A at mid-period
+  return w.offset + w.amp * (ph < 0.5 ? -1 + 4 * ph : 3 - 4 * ph);
+}
+
 export function ledSaturationCurrent(vf: number, n = 2, iRef = 0.02): number {
   return iRef / (Math.exp(vf / (n * VT_300K)) - 1);
 }
@@ -160,6 +177,12 @@ export function buildCircuit(project: Project): CircuitModel {
       case 'vdc':
         elements.push({ kind: 'V', name, cid: c.id, a: node(c, '+'), b: node(c, '-'), dc: num(pr.voltage, 0), br: branch(), acMag: 0, acPhase: 0 });
         break;
+      case 'fgen': {
+        const shape = (['sine', 'square', 'triangle', 'pulse'] as const).find((x) => x === pr.waveform) ?? 'sine';
+        const wave: Wave = { amp: num(pr.amplitude, 1), freq: num(pr.frequency, 1000), offset: num(pr.offset, 0), phaseDeg: 0, shape, duty: Math.min(0.99, Math.max(0.01, num(pr.duty, 50) / 100)) };
+        elements.push({ kind: 'V', name, cid: c.id, a: node(c, '+'), b: node(c, '-'), dc: waveAt(wave, 0), wave, br: branch(), acMag: wave.amp, acPhase: 0 });
+        break;
+      }
       case 'vac': {
         const wave: Wave = { amp: num(pr.amplitude, 1), freq: num(pr.frequency, 50), offset: num(pr.offset, 0), phaseDeg: num(pr.phase, 0) };
         elements.push({ kind: 'V', name, cid: c.id, a: node(c, '+'), b: node(c, '-'), dc: wave.offset + wave.amp * Math.sin((wave.phaseDeg * Math.PI) / 180), wave, br: branch(), acMag: wave.amp, acPhase: wave.phaseDeg });

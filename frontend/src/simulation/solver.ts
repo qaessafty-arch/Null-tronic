@@ -1,6 +1,7 @@
 import { LuCache, solveComplex, SingularMatrixError } from './linalg';
 import { VT_300K, type CircuitModel, type Element } from './circuit';
 import { scan, type PlcMemory } from './plc';
+import { waveAt } from './circuit';
 
 /**
  * Modified Nodal Analysis solver.
@@ -75,9 +76,7 @@ function stampI(s: Sys, a: number, b: number, I: number) {
 const V = (x: Float64Array, n: number) => (n >= 0 ? x[n] : 0);
 
 export function waveValue(e: Extract<Element, { kind: 'V' }>, t: number): number {
-  if (!e.wave) return e.dc;
-  const w = e.wave;
-  return w.offset + w.amp * Math.sin(2 * Math.PI * w.freq * t + (w.phaseDeg * Math.PI) / 180);
+  return e.wave ? waveAt(e.wave, t) : e.dc;
 }
 
 function pnjlim(vnew: number, vold: number, vt: number, vcrit: number): { v: number; limited: boolean } {

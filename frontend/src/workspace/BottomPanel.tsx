@@ -7,6 +7,7 @@ import { buildBom } from '../calculations/bom';
 import { formatSI } from '../calculations/units';
 import { StatusIcon } from '../components/Icon';
 import { Waveform } from '../components/Waveform';
+import { Multimeter, Oscilloscope } from './Instruments';
 import { runSimulation, toggleState } from '../simulation/run';
 import { buildReportHtml, exportSpiceNetlist, verifyWithNgspice } from '../app/actions';
 import { download } from '../app/file-ops';
@@ -57,6 +58,7 @@ function SimulationTab() {
   const interactive = Object.values(project.components).filter((c) => ['switch', 'pushbutton', 'pb_no', 'pb_nc', 'estop', 'limit_switch', 'overload_nc', 'mcb'].includes(c.type));
   const forced = Object.values(project.components).filter((c) => c.type === 'plc_output');
   const states = r && r.ok && r.kind === 'op' ? r.states : s.states;
+  const [scope, setScope] = useState(false);
   if (project.type === 'installation') return <p className="empty">Installation projects use the calculation engine — see the Schedule tab.</p>;
   return (
     <div className="sim-tab">
@@ -179,12 +181,19 @@ function SimulationTab() {
             </p>
             <FindingList findings={r.findings} />
           </div>
+          <Multimeter key={r.timestamp} r={r} />
         </div>
       )}
       {r && r.ok && r.kind === 'tran' && (
         <>
+          <div className="seg" role="group" aria-label="Transient view">
+            <button className={!scope ? 'on' : ''} aria-pressed={!scope} onClick={() => setScope(false)}>Plot</button>
+            <button className={scope ? 'on' : ''} aria-pressed={scope} onClick={() => setScope(true)}>Oscilloscope</button>
+          </div>
+          {scope ? <Oscilloscope key={r.timestamp} r={r} /> : <>
           <Waveform x={r.time} xUnit="s" series={r.traces.filter((t) => t.unit === 'V').map((t) => ({ name: t.name, values: t.values, unit: 'V' }))} />
           {r.traces.some((t) => t.unit === 'A') && <Waveform x={r.time} xUnit="s" series={r.traces.filter((t) => t.unit === 'A').map((t) => ({ name: t.name, values: t.values, unit: 'A' }))} />}
+          </>}
           <FindingList findings={r.findings} />
         </>
       )}

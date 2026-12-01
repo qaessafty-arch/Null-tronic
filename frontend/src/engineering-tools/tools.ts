@@ -315,7 +315,7 @@ class WireTool implements Tool {
       msgs.push(`already connected (net ${na}) — redundant wire`);
     } else if (na && nb) {
       for (const c of Object.values(project.components)) {
-        if (c.type !== 'vdc' && c.type !== 'vac' && c.type !== 'ammeter') continue;
+        if (c.type !== 'vdc' && c.type !== 'vac' && c.type !== 'fgen' && c.type !== 'ammeter') continue;
         const p1 = netlist.pinNet.get(pinKey(c.id, '+'));
         const p2 = netlist.pinNet.get(pinKey(c.id, '-'));
         if ((p1 === na && p2 === nb) || (p1 === nb && p2 === na)) {

@@ -44,7 +44,7 @@ export function validateProject(project: Project): Finding[] {
     }
     // shorted sources
     for (const c of Object.values(project.components)) {
-      if (c.type !== 'vdc' && c.type !== 'vac') continue;
+      if (c.type !== 'vdc' && c.type !== 'vac' && c.type !== 'fgen') continue;
       const a = netlist.pinNet.get(pinKey(c.id, '+'));
       const b = netlist.pinNet.get(pinKey(c.id, '-'));
       if (a && a === b && (counts.get(pinKey(c.id, '+')) || counts.get(pinKey(c.id, '-')))) f.push({ id: `short-${c.id}`, status: 'error', code: 'SHORTED_SOURCE', message: `${c.ref} terminals are connected together (short circuit).`, refs: [c.id] });
