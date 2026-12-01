@@ -118,3 +118,25 @@ Verified by 17 server tests against PostgreSQL and a browser run of the full flo
 Open in Phase 6: platform settings and system monitoring pages for the Super Admin, security-policy
 settings (session length, verification) in the UI, per-instructor classrooms (comes with courses).
 Needs the owner: the host and the SMTP provider (see docs/installation/server.md).
+
+## 6. "Fix all" round (1 December 2026)
+
+| Item | Result | Verified by |
+|---|---|---|
+| V1 fonts | Inter, IBM Plex Sans and JetBrains Mono bundled (Latin subsets precached for offline use) | build; visual check in both themes |
+| V2 palette | brief's dark palette; light theme text pairs ≥ 4.5:1 | contrast measured for every text/background pair |
+| A2 step control (partial) | Richardson step-error estimate on every transient; warning above 1 % of a trace's range | RLC tests: the estimate brackets the true error |
+| A3 theory vs simulation | table for 10 worked examples, evaluated with the circuit's current values, exact vs approximation tolerances | 13 tests |
+| A4 equivalent resistance (partial) | nodal analysis with a 1 A test current, series–parallel reduction steps, source/L/C/switch treatment | 5 tests incl. a bridge; mesh currents not done |
+| §13 instruments | function generator, oscilloscope (two channels, trigger, measurements, FFT), multimeter | 10 tests; square-wave harmonics within 1 % of 4A/(nπ); ngspice RC cross-check within 1 % |
+| §6 teaching | objectives, prerequisites, application per lesson; step-by-step mode; 4 design challenges checked by simulation; 4 fault-finding challenges | 14 tests: each challenge fails unedited and passes with the hand answer; each fault shows its symptom |
+| §3 library | potentiometer, LDR, NTC, permanent-magnet DC motor; drag-and-drop from the library | 7 tests; motor steady state against the closed form, start-up against ngspice within 1 % |
+| §5 3D mechanisms (partial) | relay/contactor armature position, motor shaft rotation at the simulated speed, potentiometer knob | 4 tests; browser check |
+
+Regression run after the round: 186 frontend tests (typecheck clean), 17 server tests against PostgreSQL,
+67 backend tests, 4/4 end-to-end workflows, production build clean.
+
+Still open: A2 automatic step refinement, A4 mesh analysis, A5 full SPICE device models, 3D cut-aways
+(transformer, capacitor, semiconductors), course management (§7), AI tutor (§8, needs an AI provider),
+cloud projects and collaboration (§10), saved progress, question banks and exams (§11), navigation shell
+(§12, V4), spacing scale (V3). Needs the owner: hosting, SMTP provider, AI provider.
