@@ -8,6 +8,7 @@ import { formatSI } from '../calculations/units';
 import { StatusIcon } from '../components/Icon';
 import { Waveform } from '../components/Waveform';
 import { Multimeter, Oscilloscope } from './Instruments';
+import { ChallengeCard } from '../education/ChallengeViews';
 import { runSimulation, toggleState } from '../simulation/run';
 import { buildReportHtml, exportSpiceNetlist, verifyWithNgspice } from '../app/actions';
 import { download } from '../app/file-ops';
@@ -62,6 +63,7 @@ function SimulationTab() {
   if (project.type === 'installation') return <p className="empty">Installation projects use the calculation engine — see the Schedule tab.</p>;
   return (
     <div className="sim-tab">
+      <ChallengeCard />
       <div className="sim-controls">
         <div className="seg">
           {(['op', 'tran', 'ac'] as const).map((a) => (

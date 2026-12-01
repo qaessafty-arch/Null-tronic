@@ -114,6 +114,13 @@ export function ledSaturationCurrent(vf: number, n = 2, iRef = 0.02): number {
   return iRef / (Math.exp(vf / (n * VT_300K)) - 1);
 }
 
+/** Property key holding a hidden injected fault: 'open' | 'short' | 'drift'. Not shown in the properties panel. */
+export const FAULT_KEY = '__fault';
+export const FAULT_OPEN_OHMS = 1e9;
+export const FAULT_SHORT_OHMS = 1e-3;
+/** A drifted resistor reads 10× its nominal value (a typical burnt-film failure). */
+export const FAULT_DRIFT_FACTOR = 10;
+
 export function buildCircuit(project: Project): CircuitModel {
   const netlist = buildNetlist(project);
   const nodeOf = new Map<string, number>();
@@ -155,6 +162,17 @@ export function buildCircuit(project: Project): CircuitModel {
     }
     const pr = c.properties;
     const name = c.ref;
+    // Hidden fault (fault-finding challenges): the part keeps its nominal label, but the simulation
+    // sees an open circuit, a short, or a drifted resistance. Two-terminal parts only.
+    const fault = pr[FAULT_KEY];
+    if ((fault === 'open' || fault === 'short') && def.pins.length === 2) {
+      elements.push({ kind: 'R', name, cid: c.id, a: node(c, def.pins[0].id), b: node(c, def.pins[1].id), r: fault === 'open' ? FAULT_OPEN_OHMS : FAULT_SHORT_OHMS });
+      continue;
+    }
+    if (fault === 'drift' && c.type === 'resistor') {
+      elements.push({ kind: 'R', name, cid: c.id, a: node(c, '1'), b: node(c, '2'), r: Math.max(num(pr.resistance, 1000), 1e-9) * FAULT_DRIFT_FACTOR });
+      continue;
+    }
     switch (c.type) {
       case 'resistor':
         elements.push({ kind: 'R', name, cid: c.id, a: node(c, '1'), b: node(c, '2'), r: Math.max(num(pr.resistance, 1000), 1e-9) });

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../../components/Icon';
 import { Field } from '../../components/Dialog';
-import { captionAt, defaultParams, type Lesson, type Params } from './lessons';
+import { captionAt, defaultParams, LESSONS, type Lesson, type Params } from './lessons';
+import { STRUCTURE } from './structure';
 
 const SPEEDS = [0.5, 1, 2] as const;
 
@@ -41,8 +42,31 @@ export function LessonPlayer({ lesson }: { lesson: Lesson }) {
 
   const caption = captionAt(lesson, p, t);
   const Stage = lesson.Stage;
+  // step-by-step mode: one step per caption; each step pauses on a frame late in that caption
+  const caps = lesson.captions(p).slice().sort((a, b) => a.at - b.at);
+  const stepIx = Math.max(0, caps.findIndex((c, k) => t >= c.at && (k + 1 === caps.length || t < caps[k + 1].at)));
+  const goStep = (k: number) => {
+    const i = Math.max(0, Math.min(caps.length - 1, k));
+    const end = i + 1 < caps.length ? caps[i + 1].at : lesson.duration;
+    setPlaying(false);
+    setT(caps[i].at + 0.8 * (end - caps[i].at));
+  };
+  const st = STRUCTURE[lesson.id];
+  const title = (id: string) => LESSONS.find((l) => l.id === id)?.title ?? id;
   return (
     <div className="lesson">
+      {st && (
+        <details className="lesson-structure">
+          <summary>Objectives, prerequisites and where it is used</summary>
+          <h5>After this lesson you can</h5>
+          <ul>{st.objectives.map((o) => <li key={o}>{o}</li>)}</ul>
+          <h5>Study first</h5>
+          <ul>{st.prerequisites.map((o) => <li key={o}>{title(o)}</li>)}</ul>
+          <h5>In practice</h5>
+          <p>{st.application}</p>
+          <p className="note">Checkpoint: take the quiz for this lesson when you have finished the steps.</p>
+        </details>
+      )}
       <svg className="lesson-stage" viewBox="0 0 640 320" role="img" aria-label={`${lesson.title}. ${caption.text}`}>
         <Stage t={t} p={p} />
       </svg>
@@ -63,6 +87,11 @@ export function LessonPlayer({ lesson }: { lesson: Lesson }) {
         </div>
         <input className="lesson-scrub" type="range" min={0} max={lesson.duration} step={0.01} value={t} aria-label="Lesson time" onChange={(e) => { setT(Number(e.target.value)); setPlaying(false); }} />
         <span className="mono muted">{t.toFixed(1)} / {lesson.duration} s</span>
+      </div>
+      <div className="lesson-steps" role="group" aria-label="Step by step">
+        <button className="btn btn-sm" onClick={() => goStep(stepIx - 1)} disabled={stepIx === 0}>‹ Previous step</button>
+        <span className="muted">Step {stepIx + 1} of {caps.length}</span>
+        <button className="btn btn-sm" onClick={() => goStep(stepIx + 1)} disabled={stepIx >= caps.length - 1}>Next step ›</button>
       </div>
       <p className="lesson-caption" aria-live="polite">{caption.text}</p>
       {lesson.params.length > 0 && (

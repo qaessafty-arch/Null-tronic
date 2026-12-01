@@ -23,6 +23,7 @@ import { openExample } from '../education/open-example';
 const ExampleLessons = lazy(() => import('../education/lessons/LessonViews').then((m) => ({ default: m.ExampleLessons })));
 const AccountDialog = lazy(() => import('../account/AccountDialogs').then((m) => ({ default: m.AccountDialog })));
 const AdminDialog = lazy(() => import('../account/AccountDialogs').then((m) => ({ default: m.AdminDialog })));
+const ChallengesDialog = lazy(() => import('../education/ChallengeViews').then((m) => ({ default: m.ChallengesDialog })));
 const LessonsDialog = lazy(() => import('../education/lessons/LessonViews').then((m) => ({ default: m.LessonsDialog })));
 import { getDef } from '../component-library/library';
 import { equivalentResistance, selectableNets, type EquivalentResult } from '../calculations/equivalent';
@@ -551,6 +552,7 @@ export function Dialogs() {
     case 'plc': return <PlcDialog />;
     case 'lessons': return <Suspense fallback={null}><LessonsDialog /></Suspense>;
     case 'equivalent': return <EquivalentDialog />;
+    case 'challenges': return <Suspense fallback={null}><ChallengesDialog /></Suspense>;
     case 'account': return <Suspense fallback={null}><AccountDialog /></Suspense>;
     case 'admin': return <Suspense fallback={null}><AdminDialog /></Suspense>;
     case 'quizzes': return <Suspense fallback={null}><LessonsDialog initialTab="quiz" /></Suspense>;
