@@ -82,3 +82,27 @@ describe('RLC: frequency response', () => {
     expect(t.phaseDeg[res.freq.length - 1]).toBeLessThan(-175);
   });
 });
+
+describe('time-step error estimate (Richardson)', () => {
+  it('is small for a well-resolved run and flags a coarse one', () => {
+    const fine = runTransient(series('vdc'), 0.006, 6000, undefined, true) as TranResultView;
+    expect(fine.accuracy!.relative).toBeLessThan(0.001);
+    expect(fine.findings.find((f) => f.code === 'TRAN_STEP_ERROR')?.status).toBe('review');
+    const coarse = runTransient(series('vdc'), 0.006, 40, undefined, true) as TranResultView;
+    expect(coarse.accuracy!.relative).toBeGreaterThan(0.01);
+    expect(coarse.findings.find((f) => f.code === 'TRAN_STEP_ERROR')?.status).toBe('warning');
+  });
+
+  it('the estimate is of the right size: compare with the exact error of the fine run', () => {
+    const steps = 400;
+    const tstop = 0.006;
+    const r = runTransient(series('vdc'), tstop, steps, undefined, true) as TranResultView;
+    const vc = r.traces.find((t) => t.name === 'V(VC)')!.values;
+    const exact = (t: number) => 10 * (1 - Math.exp(-alpha * t) * (Math.cos(wd * t) + (alpha / wd) * Math.sin(wd * t)));
+    let trueErr = 0;
+    for (let k = 2; k <= steps; k++) trueErr = Math.max(trueErr, Math.abs(vc[k] - exact((k * tstop) / steps)));
+    // within a factor of 3 of the true maximum error (first step is backward Euler, so not exact)
+    expect(r.accuracy!.maxError).toBeGreaterThan(trueErr / 3);
+    expect(r.accuracy!.maxError).toBeLessThan(trueErr * 3);
+  });
+});

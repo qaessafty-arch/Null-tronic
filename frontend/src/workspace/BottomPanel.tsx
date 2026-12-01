@@ -14,6 +14,8 @@ import { execute } from '../history/history';
 import { setProperty, updateCircuit, updateSettings } from '../project-model/operations';
 import { parseSI } from '../calculations/units';
 import type { Finding } from '../project-model/types';
+import { compareTheory, hasTheory } from '../education/theory';
+import type { SimResult } from '../simulation/simulate';
 
 function FindingList({ findings }: { findings: Finding[] }) {
   const order = { error: 0, warning: 1, review: 2, 'not-evaluated': 3, valid: 4 };
@@ -193,7 +195,39 @@ function SimulationTab() {
           <FindingList findings={r.findings} />
         </>
       )}
+      {r && r.ok && <TheoryTable result={r} />}
     </div>
+  );
+}
+
+/** Theory vs simulation for a worked example (the file name tells which example is open). */
+function TheoryTable({ result }: { result: SimResult }) {
+  const project = useStore((s) => s.project);
+  const fileName = useStore((s) => s.fileName);
+  const id = fileName.replace(/\.ntcs\.json$/, '');
+  if (!hasTheory(id)) return null;
+  const rows = compareTheory(id, project, result);
+  if (!rows.length) return null;
+  return (
+    <section className="theory" aria-label="Theory versus simulation">
+      <h4>Theory vs simulation</h4>
+      <table className="grid-table">
+        <thead><tr><th>Quantity</th><th>Hand formula (current part values)</th><th className="num">Theory</th><th className="num">Simulated</th><th className="num">Difference</th><th /></tr></thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.label} className={row.agrees ? '' : 'st-warning'}>
+              <td>{row.label}</td>
+              <td className="mono">{row.formula}</td>
+              <td className="mono num">{row.unit ? formatSI(row.theory, row.unit, 4) : row.theory.toPrecision(4)}</td>
+              <td className="mono num">{row.unit ? formatSI(row.simulated, row.unit, 4) : row.simulated.toPrecision(4)}</td>
+              <td className="mono num">{row.differencePct < 0.001 ? '< 0.001 %' : `${row.differencePct.toPrecision(2)} %`}</td>
+              <td>{row.kind === 'exact' ? (row.agrees ? 'exact formula: agrees' : 'exact formula: check the circuit') : row.agrees ? 'approximation: as expected' : 'approximation: larger than expected'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="note">Exact formulas must match the simulator; approximations (such as a constant LED forward voltage or a 0.7 V diode drop) are expected to differ by the amount shown.</p>
+    </section>
   );
 }
 

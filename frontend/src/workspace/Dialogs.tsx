@@ -25,6 +25,8 @@ const AccountDialog = lazy(() => import('../account/AccountDialogs').then((m) =>
 const AdminDialog = lazy(() => import('../account/AccountDialogs').then((m) => ({ default: m.AdminDialog })));
 const LessonsDialog = lazy(() => import('../education/lessons/LessonViews').then((m) => ({ default: m.LessonsDialog })));
 import { getDef } from '../component-library/library';
+import { equivalentResistance, selectableNets, type EquivalentResult } from '../calculations/equivalent';
+import { formatSI } from '../calculations/units';
 
 function NewProjectDialog() {
   const [type, setType] = useState<ProjectType>('electronic');
@@ -290,6 +292,42 @@ function HandDialog() {
   );
 }
 
+/** Equivalent resistance between two nets, with the reduction and nodal-analysis steps. */
+function EquivalentDialog() {
+  const project = useStore((s) => s.project);
+  const nets = useMemo(() => selectableNets(project), [project]);
+  const [a, setA] = useState(nets[1] ?? nets[0]);
+  const [b, setB] = useState(nets[0]);
+  let res: EquivalentResult | null = null;
+  let err: string | null = null;
+  try {
+    res = equivalentResistance(project, a, b);
+  } catch (e) {
+    err = (e as Error).message;
+  }
+  return (
+    <Dialog title="Equivalent resistance" wide>
+      <div className="row2">
+        <Field label="From net"><select value={a} onChange={(e) => setA(e.target.value)}>{nets.map((n) => <option key={n}>{n}</option>)}</select></Field>
+        <Field label="To net"><select value={b} onChange={(e) => setB(e.target.value)}>{nets.map((n) => <option key={n}>{n}</option>)}</select></Field>
+      </div>
+      {err && <div className="finding st-error"><span>{err}</span></div>}
+      {res && (
+        <>
+          <div className="calc-box"><b className="mono">Req = {Number.isFinite(res.ohms) ? formatSI(res.ohms, 'Ω', 5) : '∞ (open circuit)'}</b></div>
+          {res.treatment.length > 0 && <><h4>Sources and reactive parts</h4><ul className="note">{res.treatment.map((t) => <li key={t}>{t}</li>)}</ul></>}
+          {res.reduction ? (
+            <><h4>Series–parallel reduction</h4><ol>{res.reduction.map((t, i) => <li key={i} className="mono">{t}</li>)}</ol></>
+          ) : Number.isFinite(res.ohms) && res.ohms > 0 ? <p className="note">This network is not series–parallel between these nets (for example a bridge), so it is solved by nodal analysis only.</p> : null}
+          <h4>Nodal analysis (1 A test current)</h4>
+          <ol>{res.nodal.map((t, i) => <li key={i} className="mono">{t}</li>)}</ol>
+        </>
+      )}
+      <p className="note">Defined for resistive networks: voltage sources are shorted, current sources opened; at DC inductors are shorts and capacitors open; switches use their present state.</p>
+    </Dialog>
+  );
+}
+
 function ExamplesDialog() {
   const [sel, setSel] = useState(EXAMPLES[0].id);
   const ex = EXAMPLES.find((e) => e.id === sel)!;
@@ -512,6 +550,7 @@ export function Dialogs() {
     case 'about': return <AboutDialog />;
     case 'plc': return <PlcDialog />;
     case 'lessons': return <Suspense fallback={null}><LessonsDialog /></Suspense>;
+    case 'equivalent': return <EquivalentDialog />;
     case 'account': return <Suspense fallback={null}><AccountDialog /></Suspense>;
     case 'admin': return <Suspense fallback={null}><AdminDialog /></Suspense>;
     case 'quizzes': return <Suspense fallback={null}><LessonsDialog initialTab="quiz" /></Suspense>;
