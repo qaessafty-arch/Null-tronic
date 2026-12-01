@@ -12,7 +12,7 @@ webcam hand tracking.
 | Area | Status |
 |---|---|
 | Authoritative project model (one model → 2D, 3D, drawings, exports, simulation) | ✅ tested |
-| Component library: 63 parts (passives, potentiometer, sources incl. function generator, sensors (LDR, NTC), semiconductors, op-amp, logic, relays, DC motor, installation devices, control devices, PLC I/O); click or drag onto the canvas | ✅ |
+| Component library: 64 parts (passives, potentiometer, sources incl. function generator, sensors (LDR, NTC), semiconductors, op-amp, logic, relays, DC motor, installation devices, control devices, PLC I/O); click or drag onto the canvas | ✅ |
 | Schematic editor: place / move / rotate / mirror / duplicate / copy / paste / delete, wires with junctions, net labels, snapping | ✅ |
 | Simulator (built-in MNA): DC operating point, transient (trapezoidal), AC sweep; diodes, LEDs, Zeners, BJTs, MOSFETs, op-amps, ideal transformer, relays/contactors with pick-up/drop-out, **logic gates** (74HC / 74LS / CD4000 thresholds) | ✅ cross-validated against **ngspice** |
 | Installation design: rooms, devices, circuits from boards, cables routed **through cable trays** (or orthogonal L-routes), route-based lengths, Ib, voltage drop (IEC 60364-5-52 Annex G method), breaker & conductor-size suggestions, **earth-fault loop impedance Zs and disconnection checks (TN / TT, IEC 60364-4-41)**, breaking capacity, **cable thermal withstand k²S² ≥ I²t for earth faults**, **ambient-temperature and grouping derating of Iz (IEC 60364-5-52 B.52.14/15/17)**, board/phase summaries, BOM, cost (user prices only) | ✅ tested against hand calculations |
