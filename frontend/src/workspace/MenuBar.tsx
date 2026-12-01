@@ -103,6 +103,7 @@ export function MenuBar() {
       { label: 'Validation report', action: () => setView({ bottom: true, bottomTab: 'validation' }) },
       { label: 'Circuit schedule & loads', action: () => setView({ bottom: true, bottomTab: 'schedule' }), disabled: !isInst },
       { label: 'Bill of materials', action: () => setView({ bottom: true, bottomTab: 'bom' }) },
+      { label: 'Equivalent resistance between two nets…', action: () => store.set({ dialog: 'equivalent' }), disabled: isInst },
       { label: 'Engineering / lab report', action: () => setView({ bottom: true, bottomTab: 'report' }) },
     ],
     [t('menu.simulation')]: [
@@ -148,6 +149,7 @@ export function MenuBar() {
           : [{ label: 'Sign in or create an account…', action: () => store.set({ dialog: 'account' }) }],
     [t('menu.help')]: [
       { label: 'Examples & tutorials…', action: () => store.set({ dialog: 'examples' }) },
+      { label: 'Practical challenges & fault finding…', action: () => store.set({ dialog: 'challenges' }) },
       { label: 'Animated lessons…', action: () => store.set({ dialog: 'lessons' }) },
       { label: 'Quizzes…', action: () => store.set({ dialog: 'quizzes' }) },
       { label: 'Gesture guide…', action: () => store.set({ dialog: 'hand' }) },

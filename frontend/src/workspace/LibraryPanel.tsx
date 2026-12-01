@@ -6,6 +6,11 @@ import { Icon } from '../components/Icon';
 import { primitiveBounds } from '../drawing/primitives';
 import { primitivesToSvgElements } from '../export/svg';
 
+/** Drag payload type for dragging a part from the library onto the 2D canvas. */
+export const PART_MIME = 'application/x-ntcs-part';
+/** Tool to return to when a library drag ends (the drag shows the place tool, which also hides the empty-canvas hint). */
+let dragPrevTool: ReturnType<typeof store.get>['tool'] = 'select';
+
 const FAV_KEY = 'ntcs.favorites';
 const RECENT_KEY = 'ntcs.recent';
 const read = (k: string): string[] => {
@@ -57,7 +62,7 @@ export function LibraryPanel() {
     write(RECENT_KEY, r);
   };
   const item = (d: ComponentDef) => (
-    <div key={d.type} className={`lib-item ${tool === 'place' && placeType === d.type ? 'active' : ''}`} role="button" tabIndex={0} title={d.description} onClick={() => pick(d)} onKeyDown={(e) => e.key === 'Enter' && pick(d)} data-type={d.type}>
+    <div key={d.type} className={`lib-item ${tool === 'place' && placeType === d.type ? 'active' : ''}`} role="button" tabIndex={0} title={d.description} draggable onDragStart={(e) => { e.dataTransfer.setData(PART_MIME, d.type); e.dataTransfer.effectAllowed = 'copy'; dragPrevTool = store.get().tool; store.set({ tool: 'place', placeType: d.type, placeRotation: 0 }); }} onDragEnd={() => store.set({ tool: dragPrevTool === 'place' ? 'select' : dragPrevTool })} onClick={() => pick(d)} onKeyDown={(e) => e.key === 'Enter' && pick(d)} data-type={d.type}>
       <SymbolThumb def={d} />
       <span className="lib-name">{d.name}</span>
       <button

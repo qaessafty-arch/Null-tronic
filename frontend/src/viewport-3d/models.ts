@@ -13,6 +13,15 @@ export interface ModelOptions {
   /** Simulation state used for visual feedback (LED glow, coil energised). */
   active?: boolean;
   intensity?: number;
+  /** Visual rotation rate of a motor shaft, rad/s (already capped for display; 0 = still). */
+  speed?: number;
+}
+
+/** A spinning part: the scene rotates objects carrying userData.spin (rad/s) about their local x axis. */
+function spinner(o: ModelOptions): THREE.Group {
+  const g = new THREE.Group();
+  g.userData.spin = o.speed ?? 0;
+  return g;
 }
 
 const matCache = new Map<string, THREE.Material>();
@@ -253,7 +262,15 @@ export function buildModel(c: ComponentInstance, o: ModelOptions): THREE.Object3
     }
     case 'relay':
     case 'contactor': {
-      const g = generic(c, c.type === 'relay' ? '#2a5bd4' : '#d8dde3', o, c.type === 'relay' ? 12 : 9);
+      const h = c.type === 'relay' ? 12 : 9;
+      const g = generic(c, c.type === 'relay' ? '#2a5bd4' : '#d8dde3', o, h);
+      // armature and moving contact bar: pulled in (down) when the coil is energised
+      const gap = 1.2;
+      const arm = box(5, 0.8, 3, mat('#9aa4b1', { metal: 0.7, rough: 0.3, realistic: R }), h + 1.4 + (o.active ? 0 : gap));
+      arm.name = 'armature';
+      const bar = box(0.6, 2.2, 3.4, mat('#c48a3a', { metal: 0.8, rough: 0.3, realistic: R }), h + 2.6 + (o.active ? 0 : gap), 2.6);
+      bar.name = 'contact-bar';
+      g.add(arm, bar);
       if (o.active) {
         const ind = cyl(0.8, 0.4, mat('#ffd60a', { emissive: '#ffd60a', ei: 2, realistic: R }));
         ind.position.y = (c.type === 'relay' ? 12 : 9) + 0.8;
@@ -345,6 +362,57 @@ export function buildModel(c: ComponentInstance, o: ModelOptions): THREE.Object3
       const body = cyl(100, 260, mat('#3a6ea5', { metal: 0.3, rough: 0.5, realistic: R }), 'x');
       body.position.y = 110;
       g.add(body, box(200, 20, 160, mat('#2b2f36', { realistic: R }), 10));
+      const sp = spinner(o);
+      sp.position.set(130, 110, 0);
+      sp.add(cyl(12, 60, mat('#c0c6cc', { metal: 0.9, rough: 0.2, realistic: R }), 'x'));
+      sp.children[0].position.x = 30;
+      sp.add(box(10, 40, 6, mat('#ffb547', { realistic: R }), 0, 50));
+      g.add(sp);
+      return g;
+    }
+    case 'dc-motor': {
+      const g = new THREE.Group();
+      const body = cyl(10, 26, mat('#b8bec6', { metal: 0.8, rough: 0.3, realistic: R }), 'x');
+      body.position.y = 10.5;
+      const cap = cyl(10.2, 3, mat('#2b2f36', { realistic: R }), 'x');
+      cap.position.set(-14, 10.5, 0);
+      g.add(body, cap);
+      const sp = spinner(o);
+      sp.position.set(13, 10.5, 0);
+      const shaft = cyl(1, 8, mat('#d9dde2', { metal: 0.9, rough: 0.2, realistic: R }), 'x');
+      shaft.position.x = 4;
+      // flag on the shaft makes the rotation visible
+      sp.add(shaft, box(1.2, 6, 0.8, mat('#ffb547', { realistic: R }), 3, 7));
+      g.add(sp);
+      pinLeads(c, 1, R).forEach((l) => g.add(l));
+      return g;
+    }
+    case 'potentiometer': {
+      const g = new THREE.Group();
+      g.add(box(9, 4, 9, mat('#2b5fa8', { realistic: R }), 2.5));
+      const knob = cyl(2.5, 6, mat('#e6e8eb', { realistic: R }));
+      knob.position.y = 7.5;
+      // the knob turns with the wiper position (270° travel)
+      knob.rotation.y = (0.5 - Math.min(1, Math.max(0, Number(pr.position) || 0))) * 1.5 * Math.PI;
+      knob.add(box(0.6, 0.6, 2.4, mat('#10151d', { realistic: R }), 3, 0, 1.2));
+      g.add(knob);
+      pinLeads(c, 1, R).forEach((l) => g.add(l));
+      return g;
+    }
+    case 'ldr': {
+      const g = new THREE.Group();
+      const disc = cyl(2.5, 1.6, mat('#d8b26a', { rough: 0.6, realistic: R }));
+      disc.position.y = 3;
+      g.add(disc, box(4.2, 0.1, 0.5, mat('#8a5a2b', { realistic: R }), 3.85));
+      pinLeads(c, 1, R).forEach((l) => g.add(l));
+      return g;
+    }
+    case 'ntc': {
+      const g = new THREE.Group();
+      const bead = new THREE.Mesh(new THREE.SphereGeometry(1.6, 16, 12), mat('#2b2f36', { rough: 0.5, realistic: R }));
+      bead.position.y = 3;
+      g.add(bead);
+      pinLeads(c, 1, R).forEach((l) => g.add(l));
       return g;
     }
     case 'appliance':

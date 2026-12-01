@@ -23,8 +23,11 @@ import { openExample } from '../education/open-example';
 const ExampleLessons = lazy(() => import('../education/lessons/LessonViews').then((m) => ({ default: m.ExampleLessons })));
 const AccountDialog = lazy(() => import('../account/AccountDialogs').then((m) => ({ default: m.AccountDialog })));
 const AdminDialog = lazy(() => import('../account/AccountDialogs').then((m) => ({ default: m.AdminDialog })));
+const ChallengesDialog = lazy(() => import('../education/ChallengeViews').then((m) => ({ default: m.ChallengesDialog })));
 const LessonsDialog = lazy(() => import('../education/lessons/LessonViews').then((m) => ({ default: m.LessonsDialog })));
 import { getDef } from '../component-library/library';
+import { equivalentResistance, selectableNets, type EquivalentResult } from '../calculations/equivalent';
+import { formatSI } from '../calculations/units';
 
 function NewProjectDialog() {
   const [type, setType] = useState<ProjectType>('electronic');
@@ -234,7 +237,7 @@ function HandDialog() {
     ctx.fillRect(0, 0, c.width, c.height);
     const links = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12], [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [17, 18], [18, 19], [19, 20], [0, 17]];
     hand.landmarks.forEach((lm, h) => {
-      ctx.strokeStyle = h ? '#5cc8ff' : '#2bd97a';
+      ctx.strokeStyle = h ? '#4d9eff' : '#25d9a0';
       ctx.lineWidth = 2;
       for (const [a, b] of links) {
         if (!lm[a] || !lm[b]) continue;
@@ -286,6 +289,42 @@ function HandDialog() {
       <table className="grid-table"><thead><tr><th>Gesture</th><th>Action</th><th>Command sent</th></tr></thead>
         <tbody>{GESTURES.map(([g, a, c]) => <tr key={g}><td>{g}</td><td>{a}</td><td className="mono">{c}</td></tr>)}</tbody></table>
       <p className="note">The hand-tracking service only produces input commands; the active tool decides what they mean, exactly as with the mouse. Every operation started by hand is previewed and must be confirmed (fist) or rejected (V-sign).</p>
+    </Dialog>
+  );
+}
+
+/** Equivalent resistance between two nets, with the reduction and nodal-analysis steps. */
+function EquivalentDialog() {
+  const project = useStore((s) => s.project);
+  const nets = useMemo(() => selectableNets(project), [project]);
+  const [a, setA] = useState(nets[1] ?? nets[0]);
+  const [b, setB] = useState(nets[0]);
+  let res: EquivalentResult | null = null;
+  let err: string | null = null;
+  try {
+    res = equivalentResistance(project, a, b);
+  } catch (e) {
+    err = (e as Error).message;
+  }
+  return (
+    <Dialog title="Equivalent resistance" wide>
+      <div className="row2">
+        <Field label="From net"><select value={a} onChange={(e) => setA(e.target.value)}>{nets.map((n) => <option key={n}>{n}</option>)}</select></Field>
+        <Field label="To net"><select value={b} onChange={(e) => setB(e.target.value)}>{nets.map((n) => <option key={n}>{n}</option>)}</select></Field>
+      </div>
+      {err && <div className="finding st-error"><span>{err}</span></div>}
+      {res && (
+        <>
+          <div className="calc-box"><b className="mono">Req = {Number.isFinite(res.ohms) ? formatSI(res.ohms, 'Ω', 5) : '∞ (open circuit)'}</b></div>
+          {res.treatment.length > 0 && <><h4>Sources and reactive parts</h4><ul className="note">{res.treatment.map((t) => <li key={t}>{t}</li>)}</ul></>}
+          {res.reduction ? (
+            <><h4>Series–parallel reduction</h4><ol>{res.reduction.map((t, i) => <li key={i} className="mono">{t}</li>)}</ol></>
+          ) : Number.isFinite(res.ohms) && res.ohms > 0 ? <p className="note">This network is not series–parallel between these nets (for example a bridge), so it is solved by nodal analysis only.</p> : null}
+          <h4>Nodal analysis (1 A test current)</h4>
+          <ol>{res.nodal.map((t, i) => <li key={i} className="mono">{t}</li>)}</ol>
+        </>
+      )}
+      <p className="note">Defined for resistive networks: voltage sources are shorted, current sources opened; at DC inductors are shorts and capacitors open; switches use their present state.</p>
     </Dialog>
   );
 }
@@ -512,6 +551,8 @@ export function Dialogs() {
     case 'about': return <AboutDialog />;
     case 'plc': return <PlcDialog />;
     case 'lessons': return <Suspense fallback={null}><LessonsDialog /></Suspense>;
+    case 'equivalent': return <EquivalentDialog />;
+    case 'challenges': return <Suspense fallback={null}><ChallengesDialog /></Suspense>;
     case 'account': return <Suspense fallback={null}><AccountDialog /></Suspense>;
     case 'admin': return <Suspense fallback={null}><AdminDialog /></Suspense>;
     case 'quizzes': return <Suspense fallback={null}><LessonsDialog initialTab="quiz" /></Suspense>;

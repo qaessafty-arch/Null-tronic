@@ -200,7 +200,7 @@ export function Viewport3D() {
         const unit = store.get().project.settings.displayUnit;
         setMeasureText(`${unit === 'm' ? `${(d / 1000).toFixed(3)} m` : `${d.toFixed(2)} mm`}  (Δx ${(b.x - a.x).toFixed(1)}, Δy ${(b.z - a.z).toFixed(1)}, Δz ${(b.y - a.y).toFixed(1)} mm)`);
         if (sc.measureLine) sc.scene.remove(sc.measureLine);
-        sc.measureLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]), new THREE.LineBasicMaterial({ color: '#f2b84b', depthTest: false }));
+        sc.measureLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]), new THREE.LineBasicMaterial({ color: '#ffb547', depthTest: false }));
         sc.scene.add(sc.measureLine);
         measureRef.current = [];
       } else setMeasureText('Pick the second point…');

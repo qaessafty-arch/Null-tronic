@@ -6,14 +6,14 @@ import reference from '@shared/engineering-rules/installation-reference.json';
 export function defaultLayers(type: ProjectType): Layer[] {
   const common: Layer[] = [
     { name: 'components', color: '#d8dee6', visible: true, locked: false, lineWeight: 0.25 },
-    { name: 'wires', color: '#2bd97a', visible: true, locked: false, lineWeight: 0.25 },
+    { name: 'wires', color: '#25d9a0', visible: true, locked: false, lineWeight: 0.25 },
     { name: 'annotations', color: '#9aa4b1', visible: true, locked: false, lineWeight: 0.18 },
     { name: 'underlay', color: '#5c6672', visible: true, locked: true, lineWeight: 0.13 },
   ];
   if (type === 'installation') {
     common.push(
       { name: 'architecture', color: '#9aa4b1', visible: true, locked: false, lineWeight: 0.5 },
-      { name: 'cables', color: '#f2b84b', visible: true, locked: false, lineWeight: 0.35 },
+      { name: 'cables', color: '#ffb547', visible: true, locked: false, lineWeight: 0.35 },
     );
   }
   return common;
@@ -39,7 +39,7 @@ export function defaultSettings(type: ProjectType): ProjectSettings {
       L3: '#8c8c8c',
       N: '#2f6fdb',
       PE: '#5fbf3a',
-      signal: '#2bd97a',
+      signal: '#25d9a0',
       ground: '#8f9aa6',
       control: '#d64545',
       power: '#e5534b',

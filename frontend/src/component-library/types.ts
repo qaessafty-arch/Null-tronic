@@ -35,6 +35,7 @@ export type Category =
   | 'Switching'
   | 'Connectivity'
   | 'Measurement'
+  | 'Sensors'
   | 'Distribution'
   | 'Lighting'
   | 'Power outlets'

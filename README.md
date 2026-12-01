@@ -12,16 +12,19 @@ webcam hand tracking.
 | Area | Status |
 |---|---|
 | Authoritative project model (one model → 2D, 3D, drawings, exports, simulation) | ✅ tested |
-| Component library: 59 parts (passives, sources, semiconductors, op-amp, logic, relays, installation devices, control devices, PLC I/O) | ✅ |
+| Component library: 64 parts (passives, potentiometer, sources incl. function generator, sensors (LDR, NTC), semiconductors, op-amp, logic, relays, DC motor, installation devices, control devices, PLC I/O); click or drag onto the canvas | ✅ |
 | Schematic editor: place / move / rotate / mirror / duplicate / copy / paste / delete, wires with junctions, net labels, snapping | ✅ |
 | Simulator (built-in MNA): DC operating point, transient (trapezoidal), AC sweep; diodes, LEDs, Zeners, BJTs, MOSFETs, op-amps, ideal transformer, relays/contactors with pick-up/drop-out, **logic gates** (74HC / 74LS / CD4000 thresholds) | ✅ cross-validated against **ngspice** |
 | Installation design: rooms, devices, circuits from boards, cables routed **through cable trays** (or orthogonal L-routes), route-based lengths, Ib, voltage drop (IEC 60364-5-52 Annex G method), breaker & conductor-size suggestions, **earth-fault loop impedance Zs and disconnection checks (TN / TT, IEC 60364-4-41)**, breaking capacity, **cable thermal withstand k²S² ≥ I²t for earth faults**, **ambient-temperature and grouping derating of Iz (IEC 60364-5-52 B.52.14/15/17)**, board/phase summaries, BOM, cost (user prices only) | ✅ tested against hand calculations |
 | Control systems: start/stop seal-in, E-stop, overload, PLC I/O with a **PLC program in IEC 61131-3 Structured Text** (Boolean subset with TON/TOF timers and CTU counter) executed in the simulation, interactive buttons | ✅ |
-| 3D viewport (Three.js): parametric models with lead tips on the 2D pin coordinates, wires/cables, rooms, LED glow from simulation, move gizmo that edits the model, ortho/persp, presets, section, explode, hide/isolate, measure | ✅ |
+| 3D viewport (Three.js): parametric models with lead tips on the 2D pin coordinates, wires/cables, rooms, LED glow, relay armatures and spinning motor shafts from simulation, move gizmo that edits the model, ortho/persp, presets, section, explode, hide/isolate, measure | ✅ |
 | Drawings: A0–A4/custom sheets, ISO frame with zones, title block, scales, schedules, BOM, single-line diagram; vector PDF, SVG, PNG/JPEG, browser print | ✅ |
 | Exchange: native `.ntcs.json` (versioned, validated, migrated), DXF R12 export + import, SPICE export + import (subset), GLB/glTF/OBJ/STL | ✅ |
 | Shared input system: mouse, keyboard, hand tracking → same tools, preview → validate → confirm/reject, undo/redo | ✅ e2e-tested |
 | Hand tracking service (Python): OpenCV latest-frame capture, MediaPipe landmarks, gesture state machine, One Euro smoothing, WebSocket | ✅ logic tested; camera path needs real hardware (see limitations) |
+| **Virtual instruments**: function generator (sine, square, triangle, pulse), two-channel oscilloscope (V/div, time/div, trigger, Vpp/mean/RMS/frequency/duty, FFT), 4½-digit multimeter (DC V, DC A, Ω) | ✅ tested against closed form and ngspice |
+| **Accuracy tools**: transient step-error estimate, theory-vs-simulation table for 10 examples, equivalent resistance between two nets with steps | ✅ tested |
+| **Challenges**: 4 design challenges checked by simulation, 4 fault-finding challenges with a hidden fault; lessons with objectives, prerequisites, real-world use and step-by-step mode | ✅ tested |
 | Local engineering assistant (offline, rule-based, proposals go through preview/validation) | ✅ |
 | Desktop app (Tauri v2, native save/open dialogs) | ✅ builds & launches on Linux; installers not yet produced |
 | Examples & tutorials (16), lab/engineering report | ✅ |

@@ -1,30 +1,35 @@
 /* NULL-TECH design system — tokens first, then layout and components.
    Electric green is an accent only; surfaces stay neutral; no gradients or glow. */
 :root {
-  --font-ui: 'IBM Plex Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
-  --font-mono: 'IBM Plex Mono', 'JetBrains Mono', ui-monospace, 'Cascadia Mono', monospace;
+  /* bundled with the app (works offline): Inter for the interface, IBM Plex Sans for technical
+     information, JetBrains Mono for formulas and measurements */
+  --font-ui: 'Inter Variable', 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-tech: 'IBM Plex Sans', 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, 'Cascadia Mono', monospace;
   --radius: 4px;
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px;
   --fs-xs: 11px; --fs-sm: 12px; --fs-md: 13px; --fs-lg: 15px;
 }
 :root, [data-theme='dark'] {
-  --bg: #0b0e12; --surface: #12161b; --surface-2: #181d23; --surface-3: #1f252c;
-  --border: #262d36; --border-strong: #343d48;
-  --text: #d8dee6; --text-muted: #7d8794; --text-strong: #f2f5f8;
-  --accent: #2bd97a; --accent-strong: #22c06a; --accent-soft: rgba(43, 217, 122, 0.14); --on-accent: #06210f;
-  --select: #5cc8ff; --warn: #f2b84b; --error: #f05252; --review: #a78bfa; --na: #8f9aa6;
-  --canvas-bg: #0d1014; --canvas-grid: #161b21; --canvas-grid-major: #20272f; --canvas-ink: #d8dee6;
-  --canvas-wire: #2bd97a; --canvas-room: #8a96a3; --canvas-cable: #f2b84b; --viewport3d-bg: #11151a;
+  /* palette from the platform brief: background #10151D, secondary surface #1C2633, accent #25D9A0,
+     information #4D9EFF, warning #FFB547, error #F05D69 (text pairs measured ≥ 4.5:1) */
+  --bg: #10151d; --surface: #161e28; --surface-2: #1c2633; --surface-3: #243142;
+  --border: #2a3646; --border-strong: #374659;
+  --text: #dce3ec; --text-muted: #8b99ab; --text-strong: #f4f7fa;
+  --accent: #25d9a0; --accent-strong: #1fc08d; --accent-soft: rgba(37, 217, 160, 0.14); --on-accent: #04211a;
+  --select: #4d9eff; --warn: #ffb547; --error: #f05d69; --review: #a78bfa; --na: #8f9aa6;
+  --canvas-bg: #121922; --canvas-grid: #19222d; --canvas-grid-major: #233041; --canvas-ink: #dce3ec;
+  --canvas-wire: #25d9a0; --canvas-room: #8b99ab; --canvas-cable: #ffb547; --viewport3d-bg: #141c26;
   color-scheme: dark;
 }
 [data-theme='light'] {
-  --bg: #eef1f4; --surface: #ffffff; --surface-2: #f6f8fa; --surface-3: #eceff3;
-  --border: #d9dee4; --border-strong: #c3cad2;
-  --text: #1c2228; --text-muted: #5f6a76; --text-strong: #0b0e12;
-  --accent: #0e9f57; --accent-strong: #0b8a4b; --accent-soft: rgba(14, 159, 87, 0.12); --on-accent: #ffffff;
-  --select: #1479c9; --warn: #b7791f; --error: #d33a3a; --review: #6d4fd6; --na: #6b7684;
-  --canvas-bg: #fbfcfd; --canvas-grid: #edf0f3; --canvas-grid-major: #dde2e7; --canvas-ink: #1c2228;
-  --canvas-wire: #0e9f57; --canvas-room: #5f6a76; --canvas-cable: #b7791f; --viewport3d-bg: #e6eaee;
+  --bg: #eef2f6; --surface: #ffffff; --surface-2: #f5f7fa; --surface-3: #e9eef3;
+  --border: #d6dde5; --border-strong: #c0c9d3;
+  --text: #17202b; --text-muted: #566375; --text-strong: #0b1017;
+  --accent: #087556; --accent-strong: #066448; --accent-soft: rgba(8, 117, 86, 0.12); --on-accent: #ffffff;
+  --select: #1c65c2; --warn: #9a5b00; --error: #c2303e; --review: #6d4fd6; --na: #6b7684;
+  --canvas-bg: #fbfcfd; --canvas-grid: #edf0f3; --canvas-grid-major: #dde2e7; --canvas-ink: #17202b;
+  --canvas-wire: #087556; --canvas-room: #566375; --canvas-cable: #9a5b00; --viewport3d-bg: #e6eaee;
   color-scheme: light;
 }
 * { box-sizing: border-box; }
@@ -415,3 +420,32 @@ button.sb-item:hover { color: var(--text); }
 .admin-table td, .admin-table th { padding: 4px 6px; white-space: nowrap; }
 .invite-btn { align-self: center; }
 a.btn { text-decoration: none; }
+
+/* technical information: tables, schedules, properties and readouts use IBM Plex Sans */
+.grid-table, .mini, .props, .prop-row, .calc-box, .sim-results, .field-hint { font-family: var(--font-tech); }
+
+/* Virtual instruments */
+.scope { display: grid; gap: 8px; margin: 8px 0; }
+.scope-controls { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; }
+.scope-controls .field { min-width: 120px; }
+.scope-screen { width: 100%; height: 260px; display: block; border: 1px solid var(--border); border-radius: var(--radius); }
+.scope-meas { display: grid; gap: 2px; font-size: var(--fs-sm); color: var(--text-muted); }
+.scope-meas .ch1 { color: var(--accent); }
+.scope-meas .ch2 { color: var(--select); }
+.dmm { display: grid; gap: 8px; align-content: start; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); min-width: 220px; }
+.dmm-display { font-size: 28px; text-align: right; padding: 8px 12px; border-radius: var(--radius); background: var(--canvas-bg); color: var(--accent); font-variant-numeric: tabular-nums; }
+.dmm .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.dmm .note { font-size: var(--fs-sm); color: var(--text-muted); margin: 0; }
+
+/* Challenges */
+.challenge-card { border: 1px solid var(--accent); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 10px; background: var(--surface-2); }
+.challenge-card header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.challenge-card p { margin: 6px 0; }
+.challenge-actions { display: flex; gap: 8px; }
+.challenge-result { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 2px; font-size: var(--fs-sm); }
+.challenge-result .st-ok { color: var(--accent); }
+.lesson-structure { border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 10px; margin-bottom: 8px; }
+.lesson-structure summary { cursor: pointer; color: var(--text-muted); }
+.lesson-structure h5 { margin: 8px 0 2px; font-size: var(--fs-sm); }
+.lesson-structure ul { margin: 0; padding-left: 18px; }
+.lesson-steps { display: flex; align-items: center; gap: 8px; margin-top: 6px; }

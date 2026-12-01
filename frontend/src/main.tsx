@@ -7,6 +7,11 @@ import { installGlobalCommands } from './input-system/commands';
 import { store } from './state/store';
 import { getAdapter } from './input-system/input';
 import { isDesktop } from './app/desktop';
+import '@fontsource-variable/inter/wght.css';
+import '@fontsource/ibm-plex-sans/latin-400.css';
+import '@fontsource/ibm-plex-sans/latin-500.css';
+import '@fontsource/ibm-plex-sans/latin-600.css';
+import '@fontsource-variable/jetbrains-mono/wght.css';
 import './styles.css';
 
 registerAllTools();

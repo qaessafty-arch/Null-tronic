@@ -7,6 +7,8 @@ import { buildBom } from '../calculations/bom';
 import { formatSI } from '../calculations/units';
 import { StatusIcon } from '../components/Icon';
 import { Waveform } from '../components/Waveform';
+import { Multimeter, Oscilloscope } from './Instruments';
+import { ChallengeCard } from '../education/ChallengeViews';
 import { runSimulation, toggleState } from '../simulation/run';
 import { buildReportHtml, exportSpiceNetlist, verifyWithNgspice } from '../app/actions';
 import { download } from '../app/file-ops';
@@ -14,6 +16,8 @@ import { execute } from '../history/history';
 import { setProperty, updateCircuit, updateSettings } from '../project-model/operations';
 import { parseSI } from '../calculations/units';
 import type { Finding } from '../project-model/types';
+import { compareTheory, hasTheory } from '../education/theory';
+import type { SimResult } from '../simulation/simulate';
 
 function FindingList({ findings }: { findings: Finding[] }) {
   const order = { error: 0, warning: 1, review: 2, 'not-evaluated': 3, valid: 4 };
@@ -55,9 +59,11 @@ function SimulationTab() {
   const interactive = Object.values(project.components).filter((c) => ['switch', 'pushbutton', 'pb_no', 'pb_nc', 'estop', 'limit_switch', 'overload_nc', 'mcb'].includes(c.type));
   const forced = Object.values(project.components).filter((c) => c.type === 'plc_output');
   const states = r && r.ok && r.kind === 'op' ? r.states : s.states;
+  const [scope, setScope] = useState(false);
   if (project.type === 'installation') return <p className="empty">Installation projects use the calculation engine — see the Schedule tab.</p>;
   return (
     <div className="sim-tab">
+      <ChallengeCard />
       <div className="sim-controls">
         <div className="seg">
           {(['op', 'tran', 'ac'] as const).map((a) => (
@@ -177,12 +183,20 @@ function SimulationTab() {
             </p>
             <FindingList findings={r.findings} />
           </div>
+          <Multimeter key={r.timestamp} r={r} />
         </div>
       )}
       {r && r.ok && r.kind === 'tran' && (
         <>
+          <div className="seg" role="group" aria-label="Transient view">
+            <button className={!scope ? 'on' : ''} aria-pressed={!scope} onClick={() => setScope(false)}>Plot</button>
+            <button className={scope ? 'on' : ''} aria-pressed={scope} onClick={() => setScope(true)}>Oscilloscope</button>
+          </div>
+          {scope ? <Oscilloscope key={r.timestamp} r={r} /> : <>
           <Waveform x={r.time} xUnit="s" series={r.traces.filter((t) => t.unit === 'V').map((t) => ({ name: t.name, values: t.values, unit: 'V' }))} />
           {r.traces.some((t) => t.unit === 'A') && <Waveform x={r.time} xUnit="s" series={r.traces.filter((t) => t.unit === 'A').map((t) => ({ name: t.name, values: t.values, unit: 'A' }))} />}
+          {r.traces.some((t) => t.unit === 'rad/s') && <Waveform x={r.time} xUnit="s" series={r.traces.filter((t) => t.unit === 'rad/s').map((t) => ({ name: t.name, values: t.values, unit: 'rad/s' }))} />}
+          </>}
           <FindingList findings={r.findings} />
         </>
       )}
@@ -193,7 +207,39 @@ function SimulationTab() {
           <FindingList findings={r.findings} />
         </>
       )}
+      {r && r.ok && <TheoryTable result={r} />}
     </div>
+  );
+}
+
+/** Theory vs simulation for a worked example (the file name tells which example is open). */
+function TheoryTable({ result }: { result: SimResult }) {
+  const project = useStore((s) => s.project);
+  const fileName = useStore((s) => s.fileName);
+  const id = fileName.replace(/\.ntcs\.json$/, '');
+  if (!hasTheory(id)) return null;
+  const rows = compareTheory(id, project, result);
+  if (!rows.length) return null;
+  return (
+    <section className="theory" aria-label="Theory versus simulation">
+      <h4>Theory vs simulation</h4>
+      <table className="grid-table">
+        <thead><tr><th>Quantity</th><th>Hand formula (current part values)</th><th className="num">Theory</th><th className="num">Simulated</th><th className="num">Difference</th><th /></tr></thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.label} className={row.agrees ? '' : 'st-warning'}>
+              <td>{row.label}</td>
+              <td className="mono">{row.formula}</td>
+              <td className="mono num">{row.unit ? formatSI(row.theory, row.unit, 4) : row.theory.toPrecision(4)}</td>
+              <td className="mono num">{row.unit ? formatSI(row.simulated, row.unit, 4) : row.simulated.toPrecision(4)}</td>
+              <td className="mono num">{row.differencePct < 0.001 ? '< 0.001 %' : `${row.differencePct.toPrecision(2)} %`}</td>
+              <td>{row.kind === 'exact' ? (row.agrees ? 'exact formula: agrees' : 'exact formula: check the circuit') : row.agrees ? 'approximation: as expected' : 'approximation: larger than expected'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="note">Exact formulas must match the simulator; approximations (such as a constant LED forward voltage or a 0.7 V diode drop) are expected to differ by the amount shown.</p>
+    </section>
   );
 }
 

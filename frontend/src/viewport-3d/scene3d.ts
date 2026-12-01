@@ -10,6 +10,16 @@ import { buildModel, mat } from './models';
 import { wallBoxes, wallSegments } from './walls';
 
 /**
+ * Display rate for a shaft turning at ω rad/s: the true rate up to 2 rev/s, capped above that (a
+ * faster spin would only strobe on screen). Still when the system asks for reduced motion.
+ */
+export function visualSpeed(w: number): number {
+  if (!Number.isFinite(w) || Math.abs(w) < 1e-3) return 0;
+  if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return 0;
+  return Math.sign(w) * Math.min(Math.abs(w), 4 * Math.PI);
+}
+
+/**
  * Three.js scene synchronised incrementally from the authoritative project.
  * Every object carries userData.entityId so picking maps straight back to the model.
  * Mapping: 2D (x, y) → 3D (X = x, Z = y), Y = elevation. All units millimetres.
@@ -29,7 +39,7 @@ interface Entry {
   obj: THREE.Object3D;
 }
 
-const NET_COLORS = ['#2bd97a', '#5cc8ff', '#f2b84b', '#c084fc', '#f472b6', '#22d3ee', '#a3e635', '#fb923c'];
+const NET_COLORS = ['#25d9a0', '#4d9eff', '#ffb547', '#c084fc', '#f472b6', '#22d3ee', '#a3e635', '#fb923c'];
 const hashStr = (s: string) => {
   let h = 0;
   for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
@@ -124,6 +134,7 @@ export class Scene3D {
     this.dirty = true;
   }
   private dirty = true;
+  private lastSpin: number | null = null;
   private lastFrame = 0;
   private lastView = new Float64Array(20);
   private lastCount = -1;
@@ -148,7 +159,18 @@ export class Scene3D {
     let camChanged = false;
     for (let i = 0; i < view.length; i++) if (v[i] !== view[i]) camChanged = true;
     let count = 0;
-    this.scene.traverse(() => count++);
+    const spinning: THREE.Object3D[] = [];
+    this.scene.traverse((o) => {
+      count++;
+      if (o.userData.spin) spinning.push(o);
+    });
+    // motor shafts turn continuously while the simulation says they run
+    if (spinning.length) {
+      const dt = this.lastSpin === null ? 0 : Math.min(0.1, (now - this.lastSpin) / 1000);
+      for (const o of spinning) o.rotation.x += (o.userData.spin as number) * dt;
+      this.lastSpin = now;
+      this.dirty = true;
+    } else this.lastSpin = null;
     if (!(moved || camChanged || this.dirty || count !== this.lastCount || now - this.lastFrame > 1000)) return false;
     view.forEach((x, i) => (v[i] = x));
     this.lastCount = count;
@@ -172,13 +194,15 @@ export class Scene3D {
       if (opts.hidden.has(c.id) || c.hidden) continue;
       const res = simOp?.components[c.id];
       const active = c.type === 'led' ? (res?.current ?? 0) > 1e-3 : c.type === 'lamp' ? Math.abs(res?.current ?? 0) > 1e-3 : c.type === 'relay' || c.type === 'coil' ? !!res?.state : false;
+      const motorRes = c.type === 'dc_motor' ? Number(res?.extra?.['speed (rad/s)'] ?? 0) : c.type === 'motor' && Math.abs(res?.current ?? 0) > 1e-3 ? 2 * Math.PI : 0;
+      const speed = visualSpeed(motorRes);
       const intensity = c.type === 'led' ? Math.min(1, (res?.current ?? 0) / Math.max(Number(c.properties.maxCurrent) || 0.02, 1e-3)) : 1;
       const lift = opts.exploded * (isInst ? 0 : 12 + (k++ % 3) * 6);
-      const hash = JSON.stringify([c.type, c.position, c.rotation, c.mirror, c.elevation, c.properties, opts.realistic, active, Math.round(intensity * 10), lift]);
+      const hash = JSON.stringify([c.type, c.position, c.rotation, c.mirror, c.elevation, c.properties, opts.realistic, active, Math.round(intensity * 10), lift, Math.round(speed * 10)]);
       wanted.set(c.id, {
         hash,
         build: () => {
-          const m = buildModel(c, { realistic: opts.realistic, active, intensity });
+          const m = buildModel(c, { realistic: opts.realistic, active: active || speed !== 0, intensity, speed });
           if (!m) return null;
           const g = new THREE.Group();
           g.add(m);
@@ -350,7 +374,7 @@ export class Scene3D {
     for (const id of sel) {
       const e = this.entries.get(id);
       if (!e) continue;
-      const helper = new THREE.BoxHelper(e.obj, '#5cc8ff');
+      const helper = new THREE.BoxHelper(e.obj, '#4d9eff');
       this.selectionHelpers.add(helper);
     }
   }

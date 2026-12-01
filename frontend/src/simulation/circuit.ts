@@ -16,6 +16,10 @@ export interface Wave {
   freq: number;
   offset: number;
   phaseDeg: number;
+  /** default 'sine'. square: offset ± amp; triangle: offset ± amp; pulse: offset … offset + amp */
+  shape?: 'sine' | 'square' | 'triangle' | 'pulse';
+  /** fraction of the period at the high level (square and pulse), 0…1 */
+  duty?: number;
 }
 
 export type Element =
@@ -30,6 +34,26 @@ export type Element =
   | { kind: 'OA'; name: string; cid: Id; p: number; n: number; out: number; gain: number; vpos: number; vneg: number; br: number }
   | { kind: 'XF'; name: string; cid: Id; p1: number; p2: number; s1: number; s2: number; ratio: number; br: number }
   | { kind: 'SW'; name: string; cid: Id; a: number; b: number; ron: number; roff: number; stateKey: string; invert: boolean };
+
+/** DC motor sub-circuit: terminals, the armature-inductor element index, and the speed node (volts = rad/s). */
+export interface MotorInfo {
+  cid: Id;
+  name: string;
+  a: number;
+  b: number;
+  inductor: number;
+  speedNode: number;
+  k: number;
+}
+
+/** LDR power-law resistance R = R10·(E/10 lx)^−γ, limited to the dark resistance. */
+export function ldrResistance(lux: number, r10: number, gamma: number, rDark: number): number {
+  return Math.min(rDark, r10 * Math.pow(Math.max(lux, 1e-3) / 10, -gamma));
+}
+/** NTC B-parameter model R = R25·exp(B·(1/T − 1/298.15 K)), T in °C. */
+export function ntcResistance(tempC: number, r25: number, beta: number): number {
+  return r25 * Math.exp(beta * (1 / (tempC + 273.15) - 1 / 298.15));
+}
 
 export interface CoilInfo {
   cid: Id;
@@ -79,6 +103,7 @@ export interface CircuitModel {
   plcInputs: { cid: Id; node: number; threshold: number; address: string }[];
   plcOutputs: { cid: Id; address: string; stateKey: string }[];
   gates: GateInfo[];
+  motors: MotorInfo[];
   /** Compiled PLC program (null when none is entered). */
   plc: PlcProgram | null;
   plcError: string | null;
@@ -93,9 +118,29 @@ const num = (v: PropertyValue | undefined, d: number): number => {
   return d;
 };
 
+/** Instantaneous value of a source waveform at time t (s). */
+export function waveAt(w: Wave, t: number): number {
+  const shape = w.shape ?? 'sine';
+  if (shape === 'sine') return w.offset + w.amp * Math.sin(2 * Math.PI * w.freq * t + (w.phaseDeg * Math.PI) / 180);
+  if (!(w.freq > 0)) return w.offset;
+  const ph = (((t * w.freq + w.phaseDeg / 360) % 1) + 1) % 1; // position in the period, 0…1
+  const duty = w.duty ?? 0.5;
+  if (shape === 'square') return w.offset + (ph < duty ? w.amp : -w.amp);
+  if (shape === 'pulse') return w.offset + (ph < duty ? w.amp : 0);
+  // triangle: −A at the start of the period, +A at mid-period
+  return w.offset + w.amp * (ph < 0.5 ? -1 + 4 * ph : 3 - 4 * ph);
+}
+
 export function ledSaturationCurrent(vf: number, n = 2, iRef = 0.02): number {
   return iRef / (Math.exp(vf / (n * VT_300K)) - 1);
 }
+
+/** Property key holding a hidden injected fault: 'open' | 'short' | 'drift'. Not shown in the properties panel. */
+export const FAULT_KEY = '__fault';
+export const FAULT_OPEN_OHMS = 1e9;
+export const FAULT_SHORT_OHMS = 1e-3;
+/** A drifted resistor reads 10× its nominal value (a typical burnt-film failure). */
+export const FAULT_DRIFT_FACTOR = 10;
 
 export function buildCircuit(project: Project): CircuitModel {
   const netlist = buildNetlist(project);
@@ -120,6 +165,7 @@ export function buildCircuit(project: Project): CircuitModel {
   const plcInputs: CircuitModel['plcInputs'] = [];
   const plcOutputs: CircuitModel['plcOutputs'] = [];
   const gates: GateInfo[] = [];
+  const motors: MotorInfo[] = [];
 
   const node = (c: ComponentInstance, pinId: string): number => {
     const net = netlist.pinNet.get(pinKey(c.id, pinId));
@@ -138,10 +184,59 @@ export function buildCircuit(project: Project): CircuitModel {
     }
     const pr = c.properties;
     const name = c.ref;
+    // Hidden fault (fault-finding challenges): the part keeps its nominal label, but the simulation
+    // sees an open circuit, a short, or a drifted resistance. Two-terminal parts only.
+    const fault = pr[FAULT_KEY];
+    if ((fault === 'open' || fault === 'short') && def.pins.length === 2) {
+      elements.push({ kind: 'R', name, cid: c.id, a: node(c, def.pins[0].id), b: node(c, def.pins[1].id), r: fault === 'open' ? FAULT_OPEN_OHMS : FAULT_SHORT_OHMS });
+      continue;
+    }
+    if (fault === 'drift' && c.type === 'resistor') {
+      elements.push({ kind: 'R', name, cid: c.id, a: node(c, '1'), b: node(c, '2'), r: Math.max(num(pr.resistance, 1000), 1e-9) * FAULT_DRIFT_FACTOR });
+      continue;
+    }
     switch (c.type) {
       case 'resistor':
         elements.push({ kind: 'R', name, cid: c.id, a: node(c, '1'), b: node(c, '2'), r: Math.max(num(pr.resistance, 1000), 1e-9) });
         break;
+      case 'potentiometer': {
+        const rt = Math.max(num(pr.resistance, 10000), 1e-3);
+        const x = Math.min(1, Math.max(0, num(pr.position, 0.5)));
+        // a wiper at the very end still has a small contact resistance (avoids a singular zero)
+        elements.push({ kind: 'R', name: `${name}.1W`, cid: c.id, a: node(c, '1'), b: node(c, 'W'), r: Math.max(rt * x, 1e-3), role: 'rs' });
+        elements.push({ kind: 'R', name: `${name}.W2`, cid: c.id, a: node(c, 'W'), b: node(c, '2'), r: Math.max(rt * (1 - x), 1e-3), role: 'rs' });
+        break;
+      }
+      case 'ldr':
+        elements.push({ kind: 'R', name, cid: c.id, a: node(c, '1'), b: node(c, '2'), r: ldrResistance(num(pr.illuminance, 100), num(pr.r10, 20000), num(pr.gamma, 0.7), num(pr.rDark, 1e6)) });
+        break;
+      case 'ntc':
+        elements.push({ kind: 'R', name, cid: c.id, a: node(c, '1'), b: node(c, '2'), r: ntcResistance(num(pr.temperature, 25), num(pr.r25, 10000), num(pr.beta, 3950)) });
+        break;
+      case 'dc_motor': {
+        // Mobility analogue: speed ω is the voltage of an internal node, torque is current into it.
+        // Ra → La → ideal transformer (n = k: back-EMF = k·ω, torque = k·i); J ↔ capacitor,
+        // friction b ↔ conductance, load torque ↔ current drawn from the speed node.
+        const k = Math.max(num(pr.k, 0.02), 1e-6);
+        const n1 = numNodes++;
+        nodeNames.push(`${name}#ra`);
+        const n2 = numNodes++;
+        nodeNames.push(`${name}#la`);
+        const w = numNodes++;
+        nodeNames.push(`${name}#speed`);
+        const a = node(c, '+');
+        const b = node(c, '-');
+        elements.push({ kind: 'R', name: `${name}.Ra`, cid: c.id, a, b: n1, r: Math.max(num(pr.ra, 2), 1e-6), role: 'rs' });
+        const li = elements.length;
+        elements.push({ kind: 'L', name, cid: c.id, a: n1, b: n2, l: Math.max(num(pr.la, 1e-3), 1e-9), br: branch() });
+        elements.push({ kind: 'XF', name: `${name}.emf`, cid: c.id, p1: n2, p2: b, s1: w, s2: -1, ratio: k, br: branch() });
+        elements.push({ kind: 'C', name: `${name}.J`, cid: c.id, a: w, b: -1, c: Math.max(num(pr.j, 1e-5), 1e-12) });
+        elements.push({ kind: 'R', name: `${name}.b`, cid: c.id, a: w, b: -1, r: 1 / Math.max(num(pr.b, 1e-5), 1e-12), role: 'rs' });
+        const tl = num(pr.loadTorque, 0);
+        if (tl !== 0) elements.push({ kind: 'I', name: `${name}.TL`, cid: c.id, a: -1, b: w, dc: tl });
+        motors.push({ cid: c.id, name, a, b, inductor: li, speedNode: w, k });
+        break;
+      }
       case 'lamp':
         elements.push({ kind: 'R', name, cid: c.id, a: node(c, 'X1'), b: node(c, 'X2'), r: Math.max(num(pr.resistance, 240), 1e-9), role: 'load' });
         break;
@@ -160,6 +255,12 @@ export function buildCircuit(project: Project): CircuitModel {
       case 'vdc':
         elements.push({ kind: 'V', name, cid: c.id, a: node(c, '+'), b: node(c, '-'), dc: num(pr.voltage, 0), br: branch(), acMag: 0, acPhase: 0 });
         break;
+      case 'fgen': {
+        const shape = (['sine', 'square', 'triangle', 'pulse'] as const).find((x) => x === pr.waveform) ?? 'sine';
+        const wave: Wave = { amp: num(pr.amplitude, 1), freq: num(pr.frequency, 1000), offset: num(pr.offset, 0), phaseDeg: 0, shape, duty: Math.min(0.99, Math.max(0.01, num(pr.duty, 50) / 100)) };
+        elements.push({ kind: 'V', name, cid: c.id, a: node(c, '+'), b: node(c, '-'), dc: waveAt(wave, 0), wave, br: branch(), acMag: wave.amp, acPhase: 0 });
+        break;
+      }
       case 'vac': {
         const wave: Wave = { amp: num(pr.amplitude, 1), freq: num(pr.frequency, 50), offset: num(pr.offset, 0), phaseDeg: num(pr.phase, 0) };
         elements.push({ kind: 'V', name, cid: c.id, a: node(c, '+'), b: node(c, '-'), dc: wave.offset + wave.amp * Math.sin((wave.phaseDeg * Math.PI) / 180), wave, br: branch(), acMag: wave.amp, acPhase: wave.phaseDeg });
@@ -331,5 +432,5 @@ export function buildCircuit(project: Project): CircuitModel {
       plcError = (e as Error).message;
     }
   }
-  return { netlist, nodeOf, nodeNames, numNodes, numBranches, elements, coils, initialStates, unsupported, hasGround, plcInputs, plcOutputs, gates, plc, plcError };
+  return { netlist, nodeOf, nodeNames, numNodes, numBranches, elements, coils, initialStates, unsupported, hasGround, plcInputs, plcOutputs, gates, motors, plc, plcError };
 }

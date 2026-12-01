@@ -47,7 +47,18 @@ export function modelToSpice(project: Project, model: CircuitModel, opts: SpiceO
         if (e.wave) {
           const w = e.wave;
           const delay = 0;
-          lines.push(`${uid('V', e.name)} ${N(e.a)} ${N(e.b)} DC ${fmt(e.dc)} AC ${fmt(e.acMag)} ${fmt(e.acPhase)} SIN(${fmt(w.offset)} ${fmt(w.amp)} ${fmt(w.freq)} ${delay} 0 ${fmt(w.phaseDeg)})`);
+          const shape = w.shape ?? 'sine';
+          if (shape === 'sine') lines.push(`${uid('V', e.name)} ${N(e.a)} ${N(e.b)} DC ${fmt(e.dc)} AC ${fmt(e.acMag)} ${fmt(e.acPhase)} SIN(${fmt(w.offset)} ${fmt(w.amp)} ${fmt(w.freq)} ${delay} 0 ${fmt(w.phaseDeg)})`);
+          else {
+            // PULSE(v1 v2 td tr tf pw per): near-ideal edges (0.1 % of the period) for square/pulse, ramps for triangle
+            const T = 1 / w.freq;
+            const lo = shape === 'pulse' ? w.offset : w.offset - w.amp;
+            const hi = w.offset + w.amp;
+            const edge = T * 1e-3;
+            const d = w.duty ?? 0.5;
+            const spec = shape === 'triangle' ? `PULSE(${fmt(lo)} ${fmt(hi)} 0 ${fmt(T / 2)} ${fmt(T / 2)} 0 ${fmt(T)})` : `PULSE(${fmt(hi)} ${fmt(lo)} ${fmt(d * T - edge)} ${fmt(edge)} ${fmt(edge)} ${fmt((1 - d) * T - edge)} ${fmt(T)})`;
+            lines.push(`${uid('V', e.name)} ${N(e.a)} ${N(e.b)} DC ${fmt(e.dc)} AC ${fmt(e.acMag)} ${fmt(e.acPhase)} ${spec}`);
+          }
         } else if (e.stateKey !== undefined) {
           const on = states.get(e.stateKey) ?? false;
           lines.push(`${uid('V', e.name)} ${N(e.a)} ${N(e.b)} DC ${fmt(on ? e.dc : e.vOff ?? 0)} ; logic state ${on ? 'HIGH' : 'LOW'}`);
