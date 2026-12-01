@@ -41,14 +41,14 @@ export function readPalette(el: HTMLElement): Palette {
     gridMajor: v('--canvas-grid-major', '#242c35'),
     ink: v('--canvas-ink', '#d8dee6'),
     muted: v('--text-muted', '#7d8794'),
-    accent: v('--accent', '#2bd97a'),
+    accent: v('--accent', '#25d9a0'),
     accentSoft: v('--accent-soft', 'rgba(43,217,122,0.18)'),
-    warn: v('--warn', '#f2b84b'),
+    warn: v('--warn', '#ffb547'),
     error: v('--error', '#f05252'),
-    wire: v('--canvas-wire', '#2bd97a'),
+    wire: v('--canvas-wire', '#25d9a0'),
     room: v('--canvas-room', '#8a96a3'),
-    cable: v('--canvas-cable', '#f2b84b'),
-    select: v('--select', '#5cc8ff'),
+    cable: v('--canvas-cable', '#ffb547'),
+    select: v('--select', '#4d9eff'),
   };
 }
 

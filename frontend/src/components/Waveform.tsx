@@ -1,7 +1,11 @@
 import { useEffect, useRef } from 'react';
 import { formatSI } from '../calculations/units';
+import { useStore } from '../state/store';
 
-const COLORS = ['#2bd97a', '#5cc8ff', '#f2b84b', '#c084fc', '#f472b6', '#22d3ee', '#a3e635', '#fb923c'];
+/** Series colours: the theme's accent, information and warning colours first, then fixed extras. */
+const EXTRA = ['#c084fc', '#f472b6', '#22d3ee', '#a3e635', '#fb923c'];
+const TOKENS = ['--accent', '--select', '--warn'];
+const legendColor = (k: number) => (k < TOKENS.length ? `var(${TOKENS[k]})` : EXTRA[(k - TOKENS.length) % EXTRA.length]);
 
 export interface PlotSeries {
   name: string;
@@ -12,6 +16,7 @@ export interface PlotSeries {
 /** Lightweight canvas plot for transient (linear x) and AC (log x) results. */
 export function Waveform({ x, series, xUnit, logX }: { x: ArrayLike<number>; series: PlotSeries[]; xUnit: string; logX?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const theme = useStore((st) => st.view.theme); // redraw with the new colours when the theme changes
   useEffect(() => {
     const c = ref.current!;
     const draw = () => {
@@ -24,6 +29,7 @@ export function Waveform({ x, series, xUnit, logX }: { x: ArrayLike<number>; ser
       const cs = getComputedStyle(c);
       const ink = cs.getPropertyValue('--text-muted').trim() || '#7d8794';
       const grid = cs.getPropertyValue('--border').trim() || '#262d36';
+      const COLORS = [...TOKENS.map((t) => cs.getPropertyValue(t).trim() || '#25d9a0'), ...EXTRA];
       ctx.clearRect(0, 0, r.width, r.height);
       const L = 58;
       const R = 10;
@@ -94,14 +100,14 @@ export function Waveform({ x, series, xUnit, logX }: { x: ArrayLike<number>; ser
     const ro = new ResizeObserver(draw);
     ro.observe(c);
     return () => ro.disconnect();
-  }, [x, series, xUnit, logX]);
+  }, [x, series, xUnit, logX, theme]);
   return (
     <div className="waveform">
       <canvas ref={ref} />
       <div className="legend">
         {series.map((s, k) => (
           <span key={s.name}>
-            <i style={{ background: COLORS[k % COLORS.length] }} />
+            <i style={{ background: legendColor(k) }} />
             {s.name}
           </span>
         ))}

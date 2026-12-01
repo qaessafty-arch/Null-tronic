@@ -29,7 +29,7 @@ interface Entry {
   obj: THREE.Object3D;
 }
 
-const NET_COLORS = ['#2bd97a', '#5cc8ff', '#f2b84b', '#c084fc', '#f472b6', '#22d3ee', '#a3e635', '#fb923c'];
+const NET_COLORS = ['#25d9a0', '#4d9eff', '#ffb547', '#c084fc', '#f472b6', '#22d3ee', '#a3e635', '#fb923c'];
 const hashStr = (s: string) => {
   let h = 0;
   for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
@@ -350,7 +350,7 @@ export class Scene3D {
     for (const id of sel) {
       const e = this.entries.get(id);
       if (!e) continue;
-      const helper = new THREE.BoxHelper(e.obj, '#5cc8ff');
+      const helper = new THREE.BoxHelper(e.obj, '#4d9eff');
       this.selectionHelpers.add(helper);
     }
   }

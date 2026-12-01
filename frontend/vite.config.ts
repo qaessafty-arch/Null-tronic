@@ -11,7 +11,8 @@ function serviceWorker(): Plugin {
     name: 'ntcs-service-worker',
     apply: 'build',
     generateBundle(_opts, bundle) {
-      const files = Object.keys(bundle).filter((f) => !f.endsWith('.map'));
+      // fonts: precache the Latin files only; other scripts load on demand when online
+      const files = Object.keys(bundle).filter((f) => !f.endsWith('.map') && !(f.endsWith('.woff2') || f.endsWith('.woff')) || /-latin-(wght|\d)/.test(f));
       const extra = ['manifest.webmanifest', 'favicon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
       const all = [...new Set([...files, ...extra])].sort();
       const version = createHash('sha256').update(all.join('\n')).digest('hex').slice(0, 12);

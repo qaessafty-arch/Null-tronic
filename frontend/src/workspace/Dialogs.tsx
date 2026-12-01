@@ -234,7 +234,7 @@ function HandDialog() {
     ctx.fillRect(0, 0, c.width, c.height);
     const links = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12], [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [17, 18], [18, 19], [19, 20], [0, 17]];
     hand.landmarks.forEach((lm, h) => {
-      ctx.strokeStyle = h ? '#5cc8ff' : '#2bd97a';
+      ctx.strokeStyle = h ? '#4d9eff' : '#25d9a0';
       ctx.lineWidth = 2;
       for (const [a, b] of links) {
         if (!lm[a] || !lm[b]) continue;
