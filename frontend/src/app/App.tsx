@@ -17,6 +17,8 @@ import { ErrorBoundary } from '../components/ErrorBoundary';
 // Three.js and the 3D scene load on first use, so the 2D workspace starts faster.
 const Viewport3D = lazy(() => import('../viewport-3d/Viewport3D').then((m) => ({ default: m.Viewport3D })));
 
+const StartScreen = lazy(() => import('../education/StartScreen').then((m) => ({ default: m.StartScreen })));
+
 function Splitter({ dir, onDrag }: { dir: 'x' | 'y'; onDrag: (delta: number) => void }) {
   const last = useRef<number | null>(null);
   return (
@@ -39,24 +41,19 @@ function Splitter({ dir, onDrag }: { dir: 'x' | 'y'; onDrag: (delta: number) => 
   );
 }
 
-function Welcome() {
+/** Hint on an empty drawing once the start screen has been left. */
+function EmptyHint() {
   const empty = useStore((s) => Object.keys(s.project.components).length === 0 && Object.keys(s.project.rooms).length === 0 && Object.keys(s.project.annotations).length === 0);
   const tool = useStore((s) => s.tool);
   const type = useStore((s) => s.project.type);
   if (!empty || tool === 'place') return null;
   return (
     <div className="welcome" role="note">
-      <h2>Empty {type} workspace</h2>
-      <p>{type === 'installation' ? 'Draw rooms (O), place a distribution board and devices from the library, then create circuits (C).' : 'Pick a component from the library, click to place it, then draw wires (W) between pins.'}</p>
+      <h2>Empty drawing</h2>
+      <p>{type === 'installation' ? 'Draw rooms (O), place a distribution board and devices from the library, then create circuits (C).' : 'Pick a part from the library, click to place it, then draw wires (W) between pins. With a source and a ground connected, the circuit runs by itself.'}</p>
       <div className="btn-row">
-        <button className="btn btn-primary" onClick={() => store.set({ dialog: 'examples' })}>
-          <Icon name="book" /> Open an example
-        </button>
-        <button className="btn" onClick={() => store.set({ dialog: 'new' })}>
-          <Icon name="new" /> New project
-        </button>
-        <button className="btn" onClick={() => dispatchCommand('open')}>
-          <Icon name="open" /> Open file
+        <button className="btn" onClick={() => store.set({ start: true })}>
+          <Icon name="home" /> Start screen
         </button>
       </div>
     </div>
@@ -178,6 +175,7 @@ export function App() {
   }, []);
 
   const fs = view.fullscreen;
+  const start = useStore((s) => s.start && s.tool !== 'place');
   const showLeft = view.left && !fs;
   const showRight = view.right && !fs;
   const showBottom = view.bottom && !fs;
@@ -194,7 +192,7 @@ export function App() {
             {(view.mode === '2d' || view.mode === 'split') && (
               <div className={`vp-wrap ${view.active === '2d' && view.mode === 'split' ? 'active' : ''}`}>
                 <ErrorBoundary area="2D view"><Viewport2D /></ErrorBoundary>
-                <Welcome />
+                <EmptyHint />
               </div>
             )}
             {(view.mode === '3d' || view.mode === 'split') && (
@@ -212,6 +210,7 @@ export function App() {
           </div>
           {showBottom && <Splitter dir="y" onDrag={(d) => setView({ bottomHeight: Math.min(600, Math.max(120, store.get().view.bottomHeight - d)) })} />}
           {showBottom && <ErrorBoundary area="Output panel"><BottomPanel /></ErrorBoundary>}
+          {start && <ErrorBoundary area="Start screen"><Suspense fallback={null}><StartScreen /></Suspense></ErrorBoundary>}
         </div>
         {showRight && !compact && <Splitter dir="x" onDrag={(d) => setView({ rightWidth: Math.min(520, Math.max(220, store.get().view.rightWidth - d)) })} />}
         {showRight && <div className={compact ? 'drawer drawer-right' : 'contents'}><ErrorBoundary area="Properties panel"><PropertiesPanel /></ErrorBoundary></div>}

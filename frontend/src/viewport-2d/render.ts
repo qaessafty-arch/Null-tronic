@@ -6,6 +6,8 @@ import { pinWorldPosition, wirePolyline } from '../project-model/geometry';
 import type { Project, Vec2 } from '../project-model/types';
 import type { AppState } from '../state/store';
 import { formatSI } from '../calculations/units';
+import type { FlowData } from '../simulation/flow';
+import { drawLive, voltageColor } from './live';
 
 export interface View2D {
   cx: number;
@@ -179,7 +181,7 @@ function cachedScene(p: Project) {
   return s;
 }
 
-export function render2D(ctx: CanvasRenderingContext2D, v: View2D, st: AppState, pal: Palette): void {
+export function render2D(ctx: CanvasRenderingContext2D, v: View2D, st: AppState, pal: Palette, live: { flow: FlowData; frame: number; still: boolean } | null = null): void {
   const p = st.project;
   ctx.fillStyle = pal.bg;
   ctx.fillRect(0, 0, v.w, v.h);
@@ -208,6 +210,10 @@ export function render2D(ctx: CanvasRenderingContext2D, v: View2D, st: AppState,
     let color = pal.ink;
     if (e.kind === 'wire') color = netlist && netlist.byName.get(netlist.wireNet.get(e.id) ?? '')?.isGround ? pal.muted : pal.wire;
     else if (e.kind === 'junction') color = pal.wire;
+    if (live && netlist && (e.kind === 'wire' || e.kind === 'junction')) {
+      const net = (e.kind === 'wire' ? netlist.wireNet : netlist.junctionNet).get(e.id) ?? '';
+      color = voltageColor(live.flow.nets[net]?.[live.frame] ?? 0, live.flow.maxVoltage, pal);
+    }
     else if (e.kind === 'room') color = pal.room;
     else if (e.kind === 'cable') {
       const cb = p.cables[e.id];
@@ -259,13 +265,15 @@ export function render2D(ctx: CanvasRenderingContext2D, v: View2D, st: AppState,
     }
   }
 
+  if (live) drawLive(ctx, v, p, live.flow, live.frame, pal, live.still);
+
   // simulation overlay: node voltages
   const r = st.sim.result;
-  if (r && r.ok && r.kind === 'op' && netlist && st.sim.forProject === p) {
+  if (r && r.ok && (r.kind === 'op' || live) && netlist && (live || st.sim.forProject === p)) {
     ctx.font = '10px "IBM Plex Mono", ui-monospace, monospace';
     for (const net of netlist.nets) {
       if (net.isGround) continue;
-      const vv = r.nodeVoltages[net.name];
+      const vv = live ? live.flow.nets[net.name]?.[live.frame] : r.kind === 'op' ? r.nodeVoltages[net.name] : undefined;
       if (vv === undefined) continue;
       let at: Vec2 | null = null;
       if (net.wires.length) {
@@ -275,7 +283,7 @@ export function render2D(ctx: CanvasRenderingContext2D, v: View2D, st: AppState,
       if (!at && net.pins[0]) at = pinWorldPosition(p.components[net.pins[0].componentId], net.pins[0].pinId);
       if (!at) continue;
       const s = toScreen(v, at);
-      label(ctx, { x: s.x + 4, y: s.y - 22 }, formatSI(vv, 'V'), pal.bg, pal.accent, pal.accent);
+      label(ctx, { x: s.x + 4, y: s.y - 22 }, formatSI(Math.abs(vv) < 1e-9 ? 0 : vv, 'V'), pal.bg, pal.accent, pal.accent);
     }
   }
 

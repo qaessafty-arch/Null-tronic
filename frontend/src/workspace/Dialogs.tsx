@@ -1,3 +1,4 @@
+import { SolverDialog } from './SolverDialog';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Dialog, Field } from '../components/Dialog';
 import { store, useStore, log } from '../state/store';
@@ -551,6 +552,7 @@ export function Dialogs() {
     case 'about': return <AboutDialog />;
     case 'plc': return <PlcDialog />;
     case 'lessons': return <Suspense fallback={null}><LessonsDialog /></Suspense>;
+    case 'solver': return <SolverDialog />;
     case 'equivalent': return <EquivalentDialog />;
     case 'challenges': return <Suspense fallback={null}><ChallengesDialog /></Suspense>;
     case 'account': return <Suspense fallback={null}><AccountDialog /></Suspense>;

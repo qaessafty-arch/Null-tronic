@@ -43,6 +43,8 @@ export type BottomTab = 'validation' | 'simulation' | 'schedule' | 'bom' | 'cons
 
 export interface HistoryEntry {
   label: string;
+  /** Consecutive edits with the same group (one slider drag) share one undo step. */
+  group?: string;
   project: Project;
 }
 
@@ -112,6 +114,8 @@ export interface AppState {
     bottomHeight: number;
     fullscreen: boolean;
     showGrid: boolean;
+    /** Live schematic: moving current, voltage colours, automatic re-simulation after edits. */
+    live: boolean;
     hidden3d: Id[];
     exploded: number;
     realistic: boolean;
@@ -134,7 +138,11 @@ export interface AppState {
   hand: HandState;
   log: LogEntry[];
   toasts: { id: number; level: 'info' | 'warn' | 'error'; text: string }[];
-  dialog: null | 'new' | 'print' | 'settings' | 'hand' | 'examples' | 'about' | 'assistant' | 'recovery' | 'import' | 'project' | 'shortcuts' | 'plc' | 'lessons' | 'quizzes' | 'account' | 'admin' | 'equivalent' | 'challenges';
+  dialog: null | 'new' | 'print' | 'settings' | 'hand' | 'examples' | 'about' | 'assistant' | 'recovery' | 'import' | 'project' | 'shortcuts' | 'plc' | 'lessons' | 'quizzes' | 'account' | 'admin' | 'equivalent' | 'challenges' | 'solver';
+  /** Lesson to open first in the lessons or quizzes dialog. */
+  dialogLesson?: string;
+  /** The start screen covers the canvas until a project is opened or started. */
+  start: boolean;
   cursorWorld: Vec2 | null;
   findings: Finding[];
 }
@@ -168,6 +176,7 @@ export const initialState: AppState = {
     bottomHeight: 300,
     fullscreen: false,
     showGrid: true,
+    live: true,
     hidden3d: [],
     exploded: 0,
     realistic: true,
@@ -179,6 +188,7 @@ export const initialState: AppState = {
   log: [],
   toasts: [],
   dialog: null,
+  start: true,
   cursorWorld: null,
   findings: [],
 };

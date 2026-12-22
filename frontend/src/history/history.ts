@@ -8,7 +8,7 @@ import type { Project } from '../project-model/types';
 
 const MAX_HISTORY = 200;
 
-export function execute(label: string, fn: (p: Project) => Project): boolean {
+export function execute(label: string, fn: (p: Project) => Project, group?: string): boolean {
   const s = store.get();
   let next: Project;
   try {
@@ -19,13 +19,17 @@ export function execute(label: string, fn: (p: Project) => Project): boolean {
   }
   if (next === s.project) return false;
   const sel = s.selection.filter((id) => idExists(next, id));
+  const prev = s.past[s.past.length - 1];
+  const merge = !!group && prev?.group === group;
   store.set({
     project: next,
-    past: [...s.past.slice(-(MAX_HISTORY - 1)), { label, project: s.project }],
+    start: false,
+    past: merge ? [...s.past.slice(0, -1), { ...prev, label }] : [...s.past.slice(-(MAX_HISTORY - 1)), { label, project: s.project, ...(group ? { group } : {}) }],
     future: [],
     selection: sel,
   });
-  log('info', label);
+  if (!merge) log('info', label);
+  else store.set((q) => (q.log[q.log.length - 1]?.text === prev.label ? { log: [...q.log.slice(0, -1), { ...q.log[q.log.length - 1], text: label }] } : {}));
   return true;
 }
 
@@ -63,7 +67,7 @@ export function redo(): void {
 
 /** Replace the project entirely (open / new). Clears history. */
 export function loadProject(p: Project, fileName: string): void {
-  store.set({ project: p, past: [], future: [], selection: [], pending: null, preview: null, savedRevision: p, fileName, sim: { ...store.get().sim, result: null, states: {}, forProject: null } });
+  store.set({ project: p, past: [], future: [], selection: [], pending: null, preview: null, savedRevision: p, fileName, start: false, sim: { ...store.get().sim, result: null, states: {}, forProject: null } });
 }
 
 /** Stage an operation for explicit confirmation (preview stays visible). */

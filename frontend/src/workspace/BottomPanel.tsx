@@ -6,9 +6,11 @@ import { calculateInstallation } from '../calculations/installation';
 import { buildBom } from '../calculations/bom';
 import { formatSI } from '../calculations/units';
 import { StatusIcon } from '../components/Icon';
-import { Waveform } from '../components/Waveform';
+import { Waveform, type PlotSeries } from '../components/Waveform';
 import { Multimeter, Oscilloscope } from './Instruments';
 import { ChallengeCard } from '../education/ChallengeViews';
+import { resultIsCurrent } from '../simulation/current';
+import { usePlayback } from '../simulation/playback';
 import { runSimulation, toggleState } from '../simulation/run';
 import { buildReportHtml, exportSpiceNetlist, verifyWithNgspice } from '../app/actions';
 import { download } from '../app/file-ops';
@@ -49,11 +51,18 @@ function FindingList({ findings }: { findings: Finding[] }) {
   );
 }
 
+/** Transient plot with the live view's playback position marked on it. */
+function TranPlot({ x, series }: { x: Float64Array; series: PlotSeries[] }) {
+  const pos = usePlayback().pos;
+  const live = useStore((s) => s.view.live && resultIsCurrent(s));
+  return <Waveform x={x} xUnit="s" series={series} cursor={live ? pos : undefined} />;
+}
+
 function SimulationTab() {
   const s = useStore((x) => x.sim);
   const project = useStore((x) => x.project);
   const handConn = useStore((x) => x.hand.connection);
-  const stale = s.forProject !== project;
+  const stale = !useStore(resultIsCurrent);
   const r = s.result;
   const set = (patch: Partial<typeof s>) => store.set({ sim: { ...store.get().sim, ...patch } });
   const interactive = Object.values(project.components).filter((c) => ['switch', 'pushbutton', 'pb_no', 'pb_nc', 'estop', 'limit_switch', 'overload_nc', 'mcb'].includes(c.type));
@@ -117,7 +126,7 @@ function SimulationTab() {
             const on = states[key] ?? Boolean(c.properties.closed ?? c.properties.pressed);
             const verb = ['switch', 'mcb'].includes(c.type) ? (on ? 'closed' : 'open') : on ? 'pressed' : 'released';
             return (
-              <button key={c.id} className={`chip ${on ? 'on' : ''}`} onClick={() => { if (s.analysis !== 'op') set({ analysis: 'op' }); toggleState(key); }}>
+              <button key={c.id} className={`chip ${on ? 'on' : ''}`} onClick={() => { if (s.analysis !== 'op') set({ analysis: 'op' }); toggleState(key, Boolean(c.properties.closed ?? c.properties.pressed)); }}>
                 {c.ref}: {verb}
               </button>
             );
@@ -183,7 +192,7 @@ function SimulationTab() {
             </p>
             <FindingList findings={r.findings} />
           </div>
-          <Multimeter key={r.timestamp} r={r} />
+          <Multimeter key={Object.keys(r.nodeVoltages).join()} r={r} />
         </div>
       )}
       {r && r.ok && r.kind === 'tran' && (
@@ -192,10 +201,10 @@ function SimulationTab() {
             <button className={!scope ? 'on' : ''} aria-pressed={!scope} onClick={() => setScope(false)}>Plot</button>
             <button className={scope ? 'on' : ''} aria-pressed={scope} onClick={() => setScope(true)}>Oscilloscope</button>
           </div>
-          {scope ? <Oscilloscope key={r.timestamp} r={r} /> : <>
-          <Waveform x={r.time} xUnit="s" series={r.traces.filter((t) => t.unit === 'V').map((t) => ({ name: t.name, values: t.values, unit: 'V' }))} />
-          {r.traces.some((t) => t.unit === 'A') && <Waveform x={r.time} xUnit="s" series={r.traces.filter((t) => t.unit === 'A').map((t) => ({ name: t.name, values: t.values, unit: 'A' }))} />}
-          {r.traces.some((t) => t.unit === 'rad/s') && <Waveform x={r.time} xUnit="s" series={r.traces.filter((t) => t.unit === 'rad/s').map((t) => ({ name: t.name, values: t.values, unit: 'rad/s' }))} />}
+          {scope ? <Oscilloscope key={r.traces.map((t) => t.name).join()} r={r} /> : <>
+          <TranPlot x={r.time} series={r.traces.filter((t) => t.unit === 'V').map((t) => ({ name: t.name, values: t.values, unit: 'V' }))} />
+          {r.traces.some((t) => t.unit === 'A') && <TranPlot x={r.time} series={r.traces.filter((t) => t.unit === 'A').map((t) => ({ name: t.name, values: t.values, unit: 'A' }))} />}
+          {r.traces.some((t) => t.unit === 'rad/s') && <TranPlot x={r.time} series={r.traces.filter((t) => t.unit === 'rad/s').map((t) => ({ name: t.name, values: t.values, unit: 'rad/s' }))} />}
           </>}
           <FindingList findings={r.findings} />
         </>

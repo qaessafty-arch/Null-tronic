@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Field } from '../../components/Dialog';
+import { quizDone } from '../progress';
 import { answerText, isCorrect, makeQuiz, parseAnswer } from './quizzes';
 
 const newSeed = () => Math.floor(Math.random() * 1e9);
@@ -25,9 +26,12 @@ export function QuizPanel({ lessonId }: { lessonId: string }) {
     setChecked(false);
     setResults([]);
   };
-  if (questions.length === 0) return null;
-  const done = k >= questions.length;
+  const done = questions.length > 0 && k >= questions.length;
   const score = results.filter(Boolean).length;
+  useEffect(() => {
+    if (done) quizDone(lessonId, score, questions.length);
+  }, [done, lessonId, score, questions.length]);
+  if (questions.length === 0) return null;
 
   if (done)
     return (

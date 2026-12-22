@@ -7,6 +7,9 @@ const EXTRA = ['#c084fc', '#f472b6', '#22d3ee', '#a3e635', '#fb923c'];
 const TOKENS = ['--accent', '--select', '--warn'];
 const legendColor = (k: number) => (k < TOKENS.length ? `var(${TOKENS[k]})` : EXTRA[(k - TOKENS.length) % EXTRA.length]);
 
+const PAD_L = 58;
+const PAD_R = 10;
+
 export interface PlotSeries {
   name: string;
   values: ArrayLike<number>;
@@ -14,7 +17,7 @@ export interface PlotSeries {
 }
 
 /** Lightweight canvas plot for transient (linear x) and AC (log x) results. */
-export function Waveform({ x, series, xUnit, logX }: { x: ArrayLike<number>; series: PlotSeries[]; xUnit: string; logX?: boolean }) {
+export function Waveform({ x, series, xUnit, logX, cursor }: { x: ArrayLike<number>; series: PlotSeries[]; xUnit: string; logX?: boolean; /** marked position, 0…1 of the x range */ cursor?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const theme = useStore((st) => st.view.theme); // redraw with the new colours when the theme changes
   useEffect(() => {
@@ -31,8 +34,8 @@ export function Waveform({ x, series, xUnit, logX }: { x: ArrayLike<number>; ser
       const grid = cs.getPropertyValue('--border').trim() || '#262d36';
       const COLORS = [...TOKENS.map((t) => cs.getPropertyValue(t).trim() || '#25d9a0'), ...EXTRA];
       ctx.clearRect(0, 0, r.width, r.height);
-      const L = 58;
-      const R = 10;
+      const L = PAD_L;
+      const R = PAD_R;
       const T = 10;
       const B = 24;
       const W = r.width - L - R;
@@ -103,7 +106,10 @@ export function Waveform({ x, series, xUnit, logX }: { x: ArrayLike<number>; ser
   }, [x, series, xUnit, logX, theme]);
   return (
     <div className="waveform">
-      <canvas ref={ref} />
+      <div className="waveform-plot">
+        <canvas ref={ref} />
+        {cursor !== undefined && <i className="playhead" style={{ left: `calc(${PAD_L}px + (100% - ${PAD_L + PAD_R}px) * ${cursor})` }} />}
+      </div>
       <div className="legend">
         {series.map((s, k) => (
           <span key={s.name}>

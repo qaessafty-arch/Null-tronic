@@ -51,7 +51,7 @@ export function ExampleLessons({ exampleId }: { exampleId: string }) {
 
 /** Help ▸ Animated lessons: every lesson by subject, with a link to its worked example. */
 export function LessonsDialog({ initialTab = 'lesson' }: { initialTab?: Tab }) {
-  const [sel, setSel] = useState(LESSONS[0].id);
+  const [sel, setSel] = useState(() => LESSONS.find((l) => l.id === store.get().dialogLesson)?.id ?? LESSONS[0].id);
   const [tab, setTab] = useState<Tab>(initialTab);
   const lesson = LESSONS.find((l) => l.id === sel)!;
   const example = EXAMPLES.find((e) => e.id === lesson.examples[0]);

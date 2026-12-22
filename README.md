@@ -22,8 +22,11 @@ webcam hand tracking.
 | Exchange: native `.ntcs.json` (versioned, validated, migrated), DXF R12 export + import, SPICE export + import (subset), GLB/glTF/OBJ/STL | ✅ |
 | Shared input system: mouse, keyboard, hand tracking → same tools, preview → validate → confirm/reject, undo/redo | ✅ e2e-tested |
 | Hand tracking service (Python): OpenCV latest-frame capture, MediaPipe landmarks, gesture state machine, One Euro smoothing, WebSocket | ✅ logic tested; camera path needs real hardware (see limitations) |
+| **Live schematic**: moving current in every wire, voltage colours, LED and lamp light, playback of transients with a time bar, switches operated by double-click, value sliders that solve again while you drag | ✅ Kirchhoff's current law checked at every wire joint of every example, in every frame |
+| **Step-by-step solver** for your own DC circuit: node-voltage (with supernodes) and mesh-current equations in symbols and numbers, compared with the simulator | ✅ tested against hand calculations and each other |
+| **Start screen**: new project, worked circuits with thumbnails, next lesson, quiz and challenge; progress saved in the browser | ✅ |
 | **Virtual instruments**: function generator (sine, square, triangle, pulse), two-channel oscilloscope (V/div, time/div, trigger, Vpp/mean/RMS/frequency/duty, FFT), 4½-digit multimeter (DC V, DC A, Ω) | ✅ tested against closed form and ngspice |
-| **Accuracy tools**: transient step-error estimate, theory-vs-simulation table for 10 examples, equivalent resistance between two nets with steps | ✅ tested |
+| **Accuracy tools**: automatic transient step refinement (target 0.1 %) with an error estimate, theory-vs-simulation table for 10 examples, equivalent resistance between two nets with steps | ✅ tested |
 | **Challenges**: 4 design challenges checked by simulation, 4 fault-finding challenges with a hidden fault; lessons with objectives, prerequisites, real-world use and step-by-step mode | ✅ tested |
 | Local engineering assistant (offline, rule-based, proposals go through preview/validation) | ✅ |
 | Desktop app (Tauri v2, native save/open dialogs) | ✅ builds & launches on Linux; installers not yet produced |

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../../components/Icon';
 import { Field } from '../../components/Dialog';
 import { captionAt, defaultParams, LESSONS, type Lesson, type Params } from './lessons';
+import { lessonDone } from '../progress';
 import { STRUCTURE } from './structure';
 
 const SPEEDS = [0.5, 1, 2] as const;
@@ -22,6 +23,8 @@ export function LessonPlayer({ lesson }: { lesson: Lesson }) {
   const [speed, setSpeed] = useState<number>(1);
   const [p, setP] = useState<Params>(() => defaultParams(lesson));
   const last = useRef<number | null>(null);
+  // with reduced motion a lesson opens on a late frame; that alone does not count as taking it
+  const [touched, setTouched] = useState(false);
 
   useEffect(() => {
     if (!playing) {
@@ -49,8 +52,14 @@ export function LessonPlayer({ lesson }: { lesson: Lesson }) {
     const i = Math.max(0, Math.min(caps.length - 1, k));
     const end = i + 1 < caps.length ? caps[i + 1].at : lesson.duration;
     setPlaying(false);
+    setTouched(true);
     setT(caps[i].at + 0.8 * (end - caps[i].at));
   };
+  // reaching the last caption, by playing or stepping, completes the lesson
+  const atEnd = stepIx === caps.length - 1 && (!reduced || touched);
+  useEffect(() => {
+    if (atEnd) lessonDone(lesson.id);
+  }, [atEnd, lesson.id]);
   const st = STRUCTURE[lesson.id];
   const title = (id: string) => LESSONS.find((l) => l.id === id)?.title ?? id;
   return (
@@ -71,7 +80,7 @@ export function LessonPlayer({ lesson }: { lesson: Lesson }) {
         <Stage t={t} p={p} />
       </svg>
       <div className="lesson-controls">
-        <button className="btn btn-sm" onClick={() => setPlaying(!playing)} aria-label={playing ? 'Pause lesson' : 'Play lesson'}>
+        <button className="btn btn-sm" onClick={() => { setPlaying(!playing); setTouched(true); }} aria-label={playing ? 'Pause lesson' : 'Play lesson'}>
           <Icon name={playing ? 'pause' : 'play'} size={14} />
           {playing ? 'Pause' : 'Play'}
         </button>

@@ -140,3 +140,16 @@ Still open: A2 automatic step refinement, A4 mesh analysis, A5 full SPICE device
 (transformer, capacitor, semiconductors), course management (§7), AI tutor (§8, needs an AI provider),
 cloud projects and collaboration (§10), saved progress, question banks and exams (§11), navigation shell
 (§12, V4), spacing scale (V3). Needs the owner: hosting, SMTP provider, AI provider.
+
+## 7. Live circuit round (22 December 2026)
+
+| Item | Result | Verified by |
+|---|---|---|
+| Live schematic | current in every wire and pin from the solution, voltage colours, transient playback, canvas switches, value sliders with one undo step per drag | KCL at every wire joint of all 15 circuit examples and every frame; RC charging current against the closed form; browser workflow 6 |
+| A2 step refinement | step halved until the estimated error is ≤ 0.1 % of range; output stays on the requested time grid | ringing RLC against the closed form from a step that is far too coarse |
+| A4 network analysis | node-voltage equations with supernodes, mesh-current equations, both with symbols and numbers | 5 examples, two-source network, supernode with current source, unbalanced bridge: the two methods agree to 1e-9 and with the simulator to 0.1 % |
+| Saved progress (§11, partial) | lessons, best quiz scores and challenges in the browser; start screen with the next step in each | unit test for damaged data; reload in workflow 6 |
+
+Regression run after the round: 223 frontend tests including the ngspice cross-checks, 67 backend tests,
+5/5 end-to-end workflows, typecheck and production build clean. The server was not changed and its tests
+were not run in this round.

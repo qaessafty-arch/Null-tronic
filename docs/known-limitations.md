@@ -18,9 +18,11 @@ Simulation
 - PLC programs: Boolean Structured Text subset (assignments, IF/ELSIF/ELSE) with TON / TOF timers and the CTU up-counter. Only the Boolean output `.Q` is readable (no ET / CV), and there is no arithmetic, comparison, CTD/CTUD, edge-detect (R_TRIG) or user function block; no vendor PLC or protocol emulation.
 - PLC timers follow simulation time: they act only in transient analysis, with a resolution of one time step. At the operating point no time has elapsed (reported as a review finding), and counter values are not kept between separate runs.
 - Op-amps: ideal macro-model; no bandwidth, slew rate, offsets. Device capacitances are not modelled.
-- Ideal transformer passes DC. Fixed-step transient (no adaptive timestep / breakpoints). The step-error
-  estimate (a second run at twice the step, Richardson extrapolation) warns when the error exceeds 1 % of a
-  trace's range but does not refine the step itself; it is skipped for circuits with switching elements.
+- Ideal transformer passes DC. The transient step is uniform (no local adaptive step or breakpoints). The app
+  estimates the step error (Richardson extrapolation from a run at twice the step) and halves the step until
+  the estimate is below 0.1 % of a trace's range, up to 64× or 100 000 steps, then warns if it is still above 1 %.
+  Estimate and refinement are skipped for circuits with switching elements (relays, logic, PLC), for fewer
+  than 20 steps and for an odd number of steps.
 - Sensors are static: the LDR has no response time (power-law R = R10·(E/10 lx)^−γ), the NTC has no
   self-heating (B-parameter model). Their default γ and B are typical values marked as assumptions.
 - DC motor: linear permanent-magnet model (Ra, La, k, J, viscous b, constant load torque). No brush drop,
@@ -29,8 +31,16 @@ Simulation
 - Virtual instruments are ideal: the multimeter does not load the circuit and has no burden voltage; the
   ohmmeter reads the de-energised equivalent resistance of linear resistive networks only. The scope FFT uses
   the last 2^k samples of the record with a flat-top window.
-- Equivalent resistance by nodal analysis and series–parallel reduction; mesh-current analysis is not
-  implemented.
+- Equivalent resistance by nodal analysis and series–parallel reduction. The step-by-step solver covers
+  resistors, DC voltage sources and DC current sources (L, C, switches and meters at DC); it refuses
+  semiconductors, op-amps, transformers and other non-linear or dependent parts. Its loops are a shortest
+  independent set, which for unusual layouts can differ from the windows of the drawing.
+- Live schematic: wire currents come from the solved circuit. Where wires are drawn in a closed loop on one
+  net, the split between them assumes equal conductors, so it follows drawn length. Dot speed is relative
+  (square root of the current against the largest one) and is not electron speed. Transients play back up to
+  601 frames per record. The supply return of op-amps, logic gates and PLC outputs is not drawn, so it is not
+  animated. LED glow is relative to 20 mA, lamp glow to the largest current in the circuit. The live view is
+  not updated for AC sweeps and does not apply to installation projects.
 
 Design
 - Cable routing follows cable trays (axis-aligned tray components) via a shortest-path search;
@@ -60,8 +70,9 @@ Teaching animations
   switching times are slowed down and the moving dots show the direction and relative size of the
   current, not its true speed. Open the linked example to simulate the full circuit.
 - Quiz answers are accepted within ±2 % (±3–5 % where stated, e.g. estimates and the LED model) and in
-  the unit asked for; the app does not convert units typed by the learner. Scores are not saved.
-- Challenges: progress is not saved, and there is no final assessment beyond the lesson quiz. A fault in a
+  the unit asked for; the app does not convert units typed by the learner. The best score per quiz is saved in the browser.
+- Progress (lessons, best quiz scores, solved challenges) is stored in the browser only: it is not tied to an
+  account and is lost when site data is cleared. There is no final assessment beyond the lesson quiz. A fault in a
   fault-finding challenge is a hidden part property: it is not shown in the properties panel, but it is
   visible in the saved `.ntcs.json` file and the SPICE export uses the faulted values. Faults are open,
   short (1 mΩ) or a resistor drifted to 10× its value; two-terminal parts only.

@@ -6,6 +6,12 @@ import { primitiveBounds, isEmptyBounds } from '../drawing/primitives';
 import { scenePrimitives } from '../drawing/scene';
 import { readPalette, render2D, toWorld, type Palette, type View2D } from './render';
 import { ContextMenu } from '../components/ContextMenu';
+import { LiveBar, useLiveFlow } from './LiveBar';
+import { advanceDots, resetDotClock } from './live';
+import { advancePlayback, frameAt, getPlayback, prefersReducedMotion, subscribePlayback } from '../simulation/playback';
+import { carriesCurrent, type FlowData } from '../simulation/flow';
+import { hitTest } from '../engineering-tools/hit';
+import { toggleDevice } from '../simulation/run';
 
 /**
  * 2D engineering canvas. Converts DOM pointer events into shared PointerInput and renders the
@@ -22,6 +28,10 @@ export function Viewport2D() {
   const theme = useStore((s) => s.view.theme);
   const projectType = useStore((s) => s.project.type);
   const projectId = useStore((s) => s.project.meta.id);
+
+  const flow = useLiveFlow();
+  const flowRef = useRef<FlowData | null>(null);
+  flowRef.current = flow;
 
   const draw = useRef<() => void>(() => {});
   const frame = useRef(0);
@@ -41,7 +51,8 @@ export function Viewport2D() {
     const dpr = window.devicePixelRatio || 1;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (!palRef.current) palRef.current = readPalette(c);
-    render2D(ctx, viewRef.current, store.get(), palRef.current);
+    const flow = flowRef.current;
+    render2D(ctx, viewRef.current, store.get(), palRef.current, flow ? { flow, frame: frameAt(flow, getPlayback().pos), still: prefersReducedMotion() } : null);
   };
 
   const fit = () => {
@@ -56,8 +67,10 @@ export function Viewport2D() {
       const bw = Math.max(b.maxX - b.minX, s.project.settings.gridMm * 4);
       const bh = Math.max(b.maxY - b.minY, s.project.settings.gridMm * 4);
       v.cx = (b.minX + b.maxX) / 2;
-      v.cy = (b.minY + b.maxY) / 2;
-      v.scale = Math.min((v.w * 0.85) / bw, (v.h * 0.85) / bh);
+      // keep the drawing clear of the live bar along the bottom edge
+      const bar = s.project.type === 'installation' || !s.view.live || v.h < 240 ? 0 : 48;
+      v.scale = Math.min((v.w * 0.85) / bw, ((v.h - bar) * 0.85) / bh);
+      v.cy = (b.minY + b.maxY) / 2 + bar / 2 / v.scale;
     }
     requestDraw();
   };
@@ -92,6 +105,27 @@ export function Viewport2D() {
   }, [projectId, projectType]);
 
   useEffect(() => store.subscribe(requestDraw), []);
+  useEffect(() => subscribePlayback(requestDraw), []);
+
+  // live view: animate only while there is something to show
+  useEffect(() => {
+    requestDraw();
+    if (!flow || prefersReducedMotion() || (!flow.time && !carriesCurrent(flow))) return;
+    let id = 0;
+    resetDotClock();
+    const tick = (now: number) => {
+      const pb = getPlayback();
+      // a paused transient shows a frozen instant: the dots stand still too
+      if (!flow.time || pb.playing) {
+        const dt = advanceDots(store.get().project, flow, frameAt(flow, pb.pos), now);
+        if (flow.time) advancePlayback(dt);
+        else requestDraw();
+      } else resetDotClock();
+      id = requestAnimationFrame(tick);
+    };
+    id = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(id);
+  }, [flow]);
 
   // adapter for hand tracking & global commands
   useEffect(
@@ -186,6 +220,11 @@ export function Viewport2D() {
         tabIndex={0}
         aria-label="2D engineering canvas"
         onContextMenu={(e) => e.preventDefault()}
+        onDoubleClick={(e) => {
+          if (store.get().tool !== 'select') return;
+          const hit = hitTest(store.get().project, toWorld(viewRef.current, local(e)), 8 / viewRef.current.scale);
+          if (hit) toggleDevice(hit.id);
+        }}
         onPointerDown={(e) => {
           (e.target as HTMLElement).setPointerCapture(e.pointerId);
           (e.target as HTMLElement).focus();
@@ -226,6 +265,7 @@ export function Viewport2D() {
           send('up', e);
         }}
       />
+      <LiveBar />
       {menu && <ContextMenu x={menu.x} y={menu.y} onClose={() => setMenu(null)} />}
     </div>
   );
