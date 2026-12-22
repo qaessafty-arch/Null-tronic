@@ -326,6 +326,53 @@ async function wf6(page) {
   assert(/1 \/ 12/.test(await page.locator('.start-track').first().textContent()), 'lesson progress saved');
 }
 
+async function wf7(page) {
+  // 3D: live current, operating a switch, cut-away callouts, hover readings, picture, floor plan
+  const sc = (f, arg) => page.evaluate(f, arg);
+  const centre = (ref) => sc((r) => {
+    const { store, scene3d } = window.__ntcs;
+    const c = Object.values(store.get().project.components).find((x) => x.ref === r);
+    const q = scene3d.toScreen(scene3d.boundsOf(c.id).getCenter(scene3d.controls.target.clone()));
+    const b = document.querySelector('.viewport-3d canvas').getBoundingClientRect();
+    return { x: q.x + b.left, y: q.y + b.top };
+  }, ref);
+  const flow = () => state(page, () => window.__ntcs.store.get().sim.result?.flow?.maxCurrent ?? 0);
+  await page.click('.start-grid button:has(b:text-is("Relay control"))');
+  await page.click('.toolbar button[title^="3D"]');
+  await page.waitForFunction(() => window.__ntcs.scene3d?.project && window.__ntcs.store.get().sim.result?.flow);
+  await page.waitForTimeout(500);
+  assert((await flow()) < 1e-6, 'relay circuit starts open');
+  const s1 = await centre('S1');
+  await page.mouse.dblclick(s1.x, s1.y);
+  await page.waitForFunction(() => (window.__ntcs.store.get().sim.result?.flow?.maxCurrent ?? 0) > 0.01);
+  const glow = await sc(() => { let e = 0; window.__ntcs.scene3d.root.traverse((o) => { if (o.userData.light) e = o.userData.light.materials[0].emissiveIntensity; }); return e; });
+  await page.waitForTimeout(300);
+  const glow2 = await sc(() => { let e = 0; window.__ntcs.scene3d.root.traverse((o) => { if (o.userData.light) e = o.userData.light.materials[0].emissiveIntensity; }); return e; });
+  assert(Math.max(glow, glow2) > 0.2, `LED lights in 3D (${glow2})`);
+
+  await page.click('.vp3d-toolbar button:has-text("Cut-away")');
+  const k1 = await centre('K1');
+  await page.mouse.click(k1.x, k1.y);
+  await page.waitForSelector('.tag3d.part:has-text("Coil")');
+  assert((await page.locator('.tag3d.part').count()) >= 5, 'relay parts are named');
+  const r1 = await centre('R1');
+  await page.mouse.move(r1.x, r1.y, { steps: 3 });
+  await page.waitForFunction(() => /R1.*680.*mA/s.test(document.querySelector('.tip3d')?.textContent ?? ''));
+  const [png] = await Promise.all([page.waitForEvent('download'), page.click('.vp3d-toolbar [aria-label="Save picture (PNG)"]')]);
+  assert(png.suggestedFilename().endsWith('-3d.png'), 'picture saved');
+
+  // floor plan: walls towards the viewer are low on screen, but exported at full height
+  await page.evaluate(() => window.__ntcs.store.set({ start: true }));
+  await page.click('.start-grid button:has(b:text-is("Residential flat installation"))');
+  await page.waitForFunction(() => window.__ntcs.scene3d?.project?.type === 'installation');
+  await page.waitForTimeout(500);
+  const heights = () => sc(() => { const h = []; window.__ntcs.scene3d.root.traverse((o) => { if (o.userData.wall) h.push(o.scale.y); }); return h; });
+  const h = await heights();
+  assert(h.some((y) => y < 0.1) && h.some((y) => y === 1), 'near walls low, far walls full');
+  const full = await sc(() => window.__ntcs.scene3d.withFullWalls(() => { let ok = true; window.__ntcs.scene3d.root.traverse((o) => { if (o.userData.wall && o.scale.y !== 1) ok = false; }); return ok; }));
+  assert(full, 'export has full walls');
+}
+
 // ---------------------------------------------------------------- run
 const vite = start('npx', ['vite', '--port', '5199', '--strictPort'], { cwd: join(ROOT, 'frontend') });
 try {
@@ -336,6 +383,7 @@ try {
   await workflow('Workflows 3+4: hand tracking vs mouse — place, connect, confirm, undo, redo', wf3and4, browser);
   await workflow('Workflow 5: DXF import → modify → DXF export', wf5, browser);
   await workflow('Workflow 6: start screen, live schematic, slider, step-by-step solution, progress', wf6, browser);
+  await workflow('Workflow 7: 3D — live current, switch, cut-away, readings, picture, floor plan', wf7, browser);
   await browser.close();
 } finally {
   procs.forEach((p) => p.kill());

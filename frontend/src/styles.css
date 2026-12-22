@@ -223,7 +223,7 @@ button.sb-item:hover { color: var(--text); }
 .vp3d-toolbar .sep { width: 1px; height: 16px; margin: 0 4px; background: var(--border); }
 .vp3d-toolbar .slider { display: flex; align-items: center; gap: 4px; font-size: var(--fs-xs); padding: 0 6px; }
 .vp3d-toolbar .slider input[type='range'] { width: 80px; }
-.vp3d-hint { position: absolute; bottom: 6px; left: 8px; font-size: var(--fs-xs); color: var(--text-muted); pointer-events: none; }
+.vp3d-hint { position: absolute; bottom: 6px; left: 8px; right: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--text-muted); pointer-events: none; }
 .vp3d-measure { position: absolute; bottom: 26px; left: 8px; font: var(--fs-sm) var(--font-mono); color: var(--warn); background: var(--surface); border: 1px solid var(--warn); padding: 3px 8px; border-radius: 3px; }
 
 /* welcome / empty state */
@@ -493,3 +493,16 @@ a.btn { text-decoration: none; }
 .eq-solution { columns: 2; }
 @media (max-width: 1099px) { .live-legend { flex-shrink: 1; min-width: 0; } .live-max, .live-legend .scale { display: none; } .live-scrub { width: 90px; } .live-time { min-width: 0; } }
 @media (max-width: 640px) { .live-bar:has(.live-scrub) .live-legend { display: none; } }
+
+/* text over the 3D view */
+.tag3d-host, .tag3d-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; }
+.tag3d { position: absolute; top: 0; left: 0; white-space: nowrap; font-size: var(--fs-xs); }
+.tag3d.reading { font-family: var(--font-mono); padding: 1px 6px; border-radius: 3px; background: var(--accent-fill, var(--accent)); color: var(--on-accent, var(--bg)); }
+.tag3d.room { color: #20262d; background: rgb(255 255 255 / 0.78); padding: 2px 8px; border-radius: 3px; }
+.tag3d.part { padding: 2px 7px; border-radius: 3px; background: var(--surface); border: 1px solid var(--border-strong); color: var(--text); }
+.tag3d-lines .lead { fill: none; stroke: var(--text-muted); stroke-width: 1; }
+.tag3d-lines .dot { fill: none; stroke: var(--text); stroke-width: 5; stroke-linecap: round; }
+.tip3d { position: absolute; top: 0; left: 0; pointer-events: none; padding: 5px 9px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border-strong); font-size: var(--fs-xs); white-space: pre; z-index: 2; }
+.tip3d > div + div { font-family: var(--font-mono); color: var(--text-muted); }
+.vp3d-note { position: absolute; top: 48px; left: 50%; transform: translateX(-50%); padding: 3px 10px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); font-size: var(--fs-xs); color: var(--text-muted); pointer-events: none; white-space: nowrap; }
+.vp3d-toolbar select { height: 22px; font-size: var(--fs-xs); }

@@ -99,6 +99,8 @@ export function advanceDots(p: Project, flow: FlowData, frame: number, now: numb
   if (phases.size > 20000) phases.clear();
   return dt;
 }
+/** Distance a dot stream has moved, in 2D pixels; the 3D view scales it to millimetres. */
+export const dotPhase = (key: string): number => phases.get(key) ?? 0;
 export const resetDotClock = (): void => {
   lastT = 0;
 };

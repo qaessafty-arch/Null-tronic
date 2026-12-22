@@ -153,3 +153,15 @@ cloud projects and collaboration (§10), saved progress, question banks and exam
 Regression run after the round: 223 frontend tests including the ngspice cross-checks, 67 backend tests,
 5/5 end-to-end workflows, typecheck and production build clean. The server was not changed and its tests
 were not run in this round.
+
+## 8. 3D round (22 December 2026)
+
+| Item | Result | Verified by |
+|---|---|---|
+| §5 3D laboratory | all parts remodelled; cut-away view with named internal parts (transformer, capacitor, diode, transistor, IC, relay, contactor, motors, breaker, switches, water heater) | geometry of every part type in 4 looks; metal at every pin; relay contact on NC / NO; browser workflow 7 |
+| Live 3D | wire currents, voltage colours, LED and lamp light, playback shared with 2D, switches, hover readings | browser workflow 7; both views show the same instant in split view |
+| Circuit board | board, pads, printed names placed clear of wires, crossing wires of different nets no longer touch | routing tests on all examples |
+| Floor plans | devices on their walls, walls open to the viewer, no flickering shadows | mounting test on the sample flat; full-height walls in exports |
+
+Fixed on the way: a switch operated in the simulation did not move in 3D, and the section plane did not cut parts
+that were built before it was switched on.

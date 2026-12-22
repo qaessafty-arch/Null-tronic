@@ -120,6 +120,12 @@ export interface AppState {
     exploded: number;
     realistic: boolean;
     section: number | null;
+    /** 3D: housings opened to show the construction. */
+    cutaway: boolean;
+    /** 3D: names, values and readings beside the parts. */
+    labels3d: boolean;
+    /** 3D floor plans: walls facing the viewer lowered, all full height, or all low. */
+    walls3d: 'auto' | 'full' | 'low';
     ortho: boolean;
   };
   sim: {
@@ -181,6 +187,9 @@ export const initialState: AppState = {
     exploded: 0,
     realistic: true,
     section: null,
+    cutaway: false,
+    labels3d: true,
+    walls3d: 'auto',
     ortho: false,
   },
   sim: { result: null, states: {}, analysis: 'op', tstop: 0.01, steps: 500, uic: false, fstart: 1, fstop: 1e6, ppd: 20, forProject: null },

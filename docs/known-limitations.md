@@ -76,10 +76,20 @@ Teaching animations
   fault-finding challenge is a hidden part property: it is not shown in the properties panel, but it is
   visible in the saved `.ntcs.json` file and the SPICE export uses the faulted values. Faults are open,
   short (1 mΩ) or a resistor drifted to 10× its value; two-terminal parts only.
-- 3D mechanisms: relay/contactor armatures show the energised or released position (no travel animation);
-  motor shafts turn at the simulated speed up to 2 rev/s and are capped above that for display, and stay
-  still when the system asks for reduced motion. Transformer, capacitor and semiconductor cut-away views are
-  not implemented.
+- 3D parts are typical shapes, not manufacturer models. The cut-away view shows the principle of construction:
+  proportions, turn counts, cell and pole numbers are illustrative.
+- 3D live view: beads and colours use the same solved currents and the same relative speed as in 2D. Current is
+  shown along wires and through two-terminal parts; inside transistors, ICs, relays, potentiometers and
+  transformers it is not drawn. Relay, contactor and motor positions follow the operating point; during a
+  transient they show the released, stopped position. Motor shafts turn at the
+  simulated speed up to 2 rev/s and are capped above that. Armatures have no travel animation, and everything
+  stands still when the system asks for reduced motion.
+- A wire hopping over another one, and pads and printed names on the board, are drawing aids: there is no PCB
+  layout behind them.
+- On floor plans, sockets, switches, boards, air conditioners, water heaters, meters and inverters are drawn on the
+  nearest wall within 700 mm, with their cable drops on that wall. The stored positions, and the cable lengths
+  used in calculations, are unchanged. Floor finishes only follow the room name, and doors and windows are not
+  modelled.
 
 Screens
 - Below 1100 px wide the component library and properties open as drawers. Lessons, quizzes,
