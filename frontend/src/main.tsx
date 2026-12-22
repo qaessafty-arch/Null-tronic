@@ -5,6 +5,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { registerAllTools } from './engineering-tools/tools';
 import { installGlobalCommands } from './input-system/commands';
 import { store } from './state/store';
+import { installLiveUpdates } from './simulation/run';
 import { getAdapter } from './input-system/input';
 import { isDesktop } from './app/desktop';
 import '@fontsource-variable/inter/wght.css';
@@ -16,6 +17,7 @@ import './styles.css';
 
 registerAllTools();
 installGlobalCommands();
+installLiveUpdates();
 
 // Test / automation hook: exposes the store read-only state and command dispatch (used by e2e tests).
 (window as unknown as { __ntcs: unknown }).__ntcs = { store, getAdapter };

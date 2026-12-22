@@ -2,6 +2,7 @@ import { getDef } from '../component-library/library';
 import { formatSI } from '../calculations/units';
 import type { Finding, Id, Project } from '../project-model/types';
 import { buildCircuit, type CircuitModel, type Element } from './circuit';
+import { computeFlow, frameIndices, type FlowData } from './flow';
 import { ConvergenceError, diodeIV, bjtEval, mosEval, solveAC, solveOperatingPoint, solveTransient, hasDiscrete } from './solver';
 
 export interface ComponentResult {
@@ -27,6 +28,8 @@ export interface OpResult {
   findings: Finding[];
   states: Record<string, boolean>;
   timestamp: string;
+  /** Wire currents and net voltages for the live schematic. */
+  flow?: FlowData;
 }
 
 export type TraceUnit = 'V' | 'A' | 'rad/s';
@@ -48,7 +51,18 @@ export interface TranResultView {
    * trapezoidal rule, error(h) ≈ |x(h) − x(2h)| / 3 (Richardson). Largest value over the voltage
    * traces, absolute and relative to that trace's range. Absent when not estimated.
    */
-  accuracy?: { maxError: number; relative: number; trace: string; unit: string };
+  accuracy?: StepAccuracy;
+  /** How many internal steps were taken per output step (automatic refinement; 1 = as entered). */
+  refinement?: number;
+  /** Wire currents and net voltages over time for the live schematic. */
+  flow?: FlowData;
+}
+
+export interface StepAccuracy {
+  maxError: number;
+  relative: number;
+  trace: string;
+  unit: string;
 }
 
 export interface AcResultView {
@@ -392,7 +406,7 @@ export function runOperatingPoint(project: Project, states?: Map<string, boolean
     if (sol.method !== 'newton') findings.push({ id: 'sim-method', status: 'review', code: 'CONTINUATION', message: `Operating point found with ${sol.method}; verify the result.`, refs: [] });
     if (Object.values(project.components).some((c) => c.type === 'opamp'))
       findings.push({ id: 'sim-oa-model', status: 'review', code: 'MODEL_LIMIT', message: 'Op-amps use an ideal high-gain macro-model (no input bias, offset, bandwidth or slew-rate limits).', refs: [] });
-    return { kind: 'op', ok: true, nodeVoltages, components: comps, iterations: sol.iterations, method: sol.method, findings, states: Object.fromEntries(sol.states), timestamp: stamp() };
+    return { kind: 'op', ok: true, nodeVoltages, components: comps, iterations: sol.iterations, method: sol.method, findings, states: Object.fromEntries(sol.states), timestamp: stamp(), flow: computeFlow(project, model, [{ x: sol.x, states: sol.states }]) };
   } catch (e) {
     const msg = e instanceof ConvergenceError ? e.message : `Simulation failed: ${(e as Error).message}`;
     return { kind: 'op', ok: false, error: msg, findings: [...findings, { id: 'sim-fail', status: 'error', code: 'SIM_FAILED', message: msg, refs: [] }], timestamp: stamp() };
@@ -428,56 +442,84 @@ function elementTraceSources(project: Project, model: CircuitModel): { name: str
   return traces;
 }
 
+type Tran = ReturnType<typeof solveTransient>;
+
 /**
- * Richardson estimate of the time-step error. Skipped for circuits with switching elements (relays,
- * logic, PLC: a coarser step moves switching instants, which is not integration error) and for very
- * short runs.
+ * Time-step error of `fine` from a run with twice its step: error ≈ |fine − coarse| / (2^p − 1).
+ * p = 2 is the order of the trapezoidal rule; when an earlier pair of runs shows slower convergence
+ * (switching edges inside a step), the observed order is used so the estimate stays honest.
  */
-function estimateStepError(model: CircuitModel, tstop: number, steps: number, states: Map<string, boolean> | undefined, uic: boolean, srcs: ReturnType<typeof elementTraceSources>, fine: Trace[]): TranResultView['accuracy'] | undefined {
-  if (steps < 20 || steps % 2 !== 0 || hasDiscrete(model)) return undefined;
-  let coarse: ReturnType<typeof solveTransient>;
-  try {
-    coarse = solveTransient(model, tstop, steps / 2, states, uic);
-  } catch {
-    return undefined;
-  }
-  let best: TranResultView['accuracy'] | undefined;
-  srcs.forEach((s, k) => {
-    if (s.unit !== 'V') return;
-    const f = fine[k].values;
+function stepError(srcs: ReturnType<typeof elementTraceSources>, fine: Tran, coarse: Tran, prevDiff: number | null): StepAccuracy & { diff: number } | undefined {
+  let best: (StepAccuracy & { diff: number }) | undefined;
+  for (const s of srcs) {
+    if (s.unit !== 'V') continue;
     let lo = Infinity;
     let hi = -Infinity;
-    for (const v of f) {
+    for (const x of fine.xs) {
+      const v = s.get(x);
       lo = Math.min(lo, v);
       hi = Math.max(hi, v);
     }
     const range = Math.max(hi - lo, Math.abs(hi), Math.abs(lo), 1e-12);
-    let err = 0;
+    let diff = 0;
     coarse.xs.forEach((x, i) => {
-      err = Math.max(err, Math.abs(f[2 * i] - s.get(x)) / 3);
+      diff = Math.max(diff, Math.abs(s.get(fine.xs[2 * i]) - s.get(x)));
     });
-    if (!best || err / range > best.relative) best = { maxError: err, relative: err / range, trace: s.name, unit: s.unit };
-  });
-  return best;
+    if (!best || diff / range > best.diff) best = { maxError: diff, relative: 0, trace: s.name, unit: s.unit, diff: diff / range };
+  }
+  if (!best) return undefined;
+  const p = prevDiff !== null && best.diff > 0 ? Math.min(2, Math.max(0.5, Math.log2(prevDiff / best.diff))) : 2;
+  const k = 1 / (2 ** p - 1);
+  return { ...best, maxError: best.maxError * k, relative: best.diff * k };
 }
 
-export function runTransient(project: Project, tstop: number, steps: number, states?: Map<string, boolean>, uic = false): TranResultView | SimFailure {
+/** Target for automatic refinement: 0.1 % of a trace's range. */
+export const REFINE_TARGET = 1e-3;
+const REFINE_MAX_FACTOR = 64;
+const REFINE_MAX_STEPS = 100_000;
+
+export interface TransientOptions {
+  /** Halve the internal step until the estimated error is below {@link REFINE_TARGET} (or a limit is reached). */
+  refine?: boolean;
+}
+
+export function runTransient(project: Project, tstop: number, steps: number, states?: Map<string, boolean>, uic = false, opts: TransientOptions = {}): TranResultView | SimFailure {
   const model = buildCircuit(project);
   const findings = preflight(project, model);
   if (findings.some((f) => f.status === 'error')) return { kind: 'tran', ok: false, error: findings.find((f) => f.status === 'error')!.message, findings, timestamp: stamp() };
   try {
-    const r = solveTransient(model, tstop, steps, states, uic);
+    let run = solveTransient(model, tstop, steps, states, uic);
     const srcs = elementTraceSources(project, model);
-    const traces: Trace[] = srcs.map((s) => ({ name: s.name, unit: s.unit, values: Float64Array.from(r.xs.map((x) => s.get(x))) }));
-    const h = formatSI(tstop / steps, 's');
-    const accuracy = estimateStepError(model, tstop, steps, states, uic, srcs, traces);
+    let factor = 1;
+    let accuracy: ReturnType<typeof stepError>;
+    // Not estimated for switching elements (relays, logic, PLC: a different step moves the switching
+    // instants, which is not integration error) or very short runs.
+    if (steps >= 20 && steps % 2 === 0 && !hasDiscrete(model)) {
+      try {
+        accuracy = stepError(srcs, run, solveTransient(model, tstop, steps / 2, states, uic), null);
+        while (opts.refine && accuracy && accuracy.relative > REFINE_TARGET && factor < REFINE_MAX_FACTOR && steps * factor * 2 <= REFINE_MAX_STEPS) {
+          const finer = solveTransient(model, tstop, steps * factor * 2, states, uic);
+          accuracy = stepError(srcs, finer, run, accuracy.diff);
+          run = finer;
+          factor *= 2;
+        }
+      } catch {
+        /* a coarser or finer run did not converge: keep the last good run and its estimate */
+      }
+    }
+    const time = Float64Array.from({ length: steps + 1 }, (_, i) => run.time[i * factor]);
+    const traces: Trace[] = srcs.map((s) => ({ name: s.name, unit: s.unit, values: Float64Array.from({ length: steps + 1 }, (_, i) => s.get(run.xs[i * factor])) }));
+    const h = formatSI(tstop / (steps * factor), 's');
     if (accuracy) {
       const pct = 100 * accuracy.relative;
-      const msg = `Estimated time-step error ≤ ${formatSI(accuracy.maxError, accuracy.unit)} (${pct < 0.01 ? '< 0.01' : pct.toFixed(2)} % of the ${accuracy.trace} range), from a second run with twice the step (h = ${h}, trapezoidal).`;
+      const refined = factor > 1 ? ` The step was refined ${factor}× automatically.` : '';
+      const msg = `Estimated time-step error ≤ ${formatSI(accuracy.maxError, accuracy.unit)} (${pct < 0.01 ? '< 0.01' : pct.toFixed(2)} % of the ${accuracy.trace} range), from a second run with twice the step (h = ${h}, trapezoidal).${refined}`;
       if (accuracy.relative > 0.01) findings.push({ id: 'tran-accuracy', status: 'warning', code: 'TRAN_STEP_ERROR', message: `${msg} Increase the number of steps for accurate values.`, refs: [] });
       else findings.push({ id: 'tran-accuracy', status: 'review', code: 'TRAN_STEP_ERROR', message: msg, refs: [] });
     } else findings.push({ id: 'tran-method', status: 'review', code: 'TRAN_METHOD', message: `Fixed-step trapezoidal integration, h = ${h}. Reduce the step if waveforms look under-resolved.`, refs: [] });
-    return { kind: 'tran', ok: true, time: r.time, traces, findings, timestamp: stamp(), ...(accuracy ? { accuracy } : {}) };
+    const flow = computeFlow(project, model, run.xs.map((x, i) => ({ x, states: run.states[i] })), { time: run.time, idx: frameIndices(steps * factor) });
+    const acc = accuracy && { maxError: accuracy.maxError, relative: accuracy.relative, trace: accuracy.trace, unit: accuracy.unit };
+    return { kind: 'tran', ok: true, time, traces, findings, timestamp: stamp(), refinement: factor, flow, ...(acc ? { accuracy: acc } : {}) };
   } catch (e) {
     const msg = (e as Error).message;
     return { kind: 'tran', ok: false, error: msg, findings: [...findings, { id: 'sim-fail', status: 'error', code: 'SIM_FAILED', message: msg, refs: [] }], timestamp: stamp() };

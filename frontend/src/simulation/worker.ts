@@ -11,6 +11,8 @@ export interface SimRequest {
   tstop: number;
   steps: number;
   uic: boolean;
+  /** Refine the internal time step automatically. */
+  refine: boolean;
   fstart: number;
   fstop: number;
   ppd: number;
@@ -22,7 +24,7 @@ self.onmessage = (ev: MessageEvent<SimRequest>) => {
   let result;
   try {
     if (r.analysis === 'op') result = runOperatingPoint(r.project, states);
-    else if (r.analysis === 'tran') result = runTransient(r.project, r.tstop, r.steps, states, r.uic);
+    else if (r.analysis === 'tran') result = runTransient(r.project, r.tstop, r.steps, states, r.uic, { refine: r.refine });
     else result = runAC(r.project, r.fstart, r.fstop, r.ppd);
   } catch (e) {
     result = { kind: r.analysis, ok: false, error: (e as Error).message, findings: [], timestamp: new Date().toISOString() };

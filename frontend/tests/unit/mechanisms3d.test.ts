@@ -38,8 +38,8 @@ describe('3D mechanisms follow the simulation state', () => {
   it('potentiometer knob turns with the wiper; sensors build without errors', () => {
     const a = buildModel(part('potentiometer', { position: 0 }), { realistic: false })!;
     const b = buildModel(part('potentiometer', { position: 1 }), { realistic: false })!;
-    const ka = find(a, (x) => x instanceof THREE.Mesh && (x as THREE.Mesh).geometry.type === 'CylinderGeometry')!;
-    const kb = find(b, (x) => x instanceof THREE.Mesh && (x as THREE.Mesh).geometry.type === 'CylinderGeometry')!;
+    const ka = find(a, (x) => x.name === 'knob')!;
+    const kb = find(b, (x) => x.name === 'knob')!;
     expect(ka.rotation.y).not.toBeCloseTo(kb.rotation.y, 3);
     expect(buildModel(part('ldr'), { realistic: false })).toBeTruthy();
     expect(buildModel(part('ntc'), { realistic: false })).toBeTruthy();

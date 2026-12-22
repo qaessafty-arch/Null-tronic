@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { getDef, DIODE_PRESETS, ledTypicalVf } from '../component-library/library';
 import { buildNetlist, pinKey } from '../project-model/connectivity';
 import { execute } from '../history/history';
@@ -9,6 +9,8 @@ import { calculateCircuit } from '../calculations/installation';
 import { polygonArea } from '../project-model/geometry';
 import { rerouteCircuit } from '../project-model/installation';
 import type { Circuit, ComponentInstance, ConductorRole, Project, PropertyValue } from '../project-model/types';
+import { resultIsCurrent } from '../simulation/current';
+import { canTune, TuneSlider } from './TuneSlider';
 import { StatusIcon } from '../components/Icon';
 import refData from '@shared/engineering-rules/installation-reference.json';
 
@@ -46,9 +48,15 @@ function Row({ label, children, hint, badge }: { label: string; children: React.
 
 function ComponentProps({ c, project }: { c: ComponentInstance; project: Project }) {
   const def = getDef(c.type);
-  const sim = useStore((s) => (s.sim.forProject === s.project && s.sim.result?.ok && s.sim.result.kind === 'op' ? s.sim.result.components[c.id] : undefined));
+  const sim = useStore((s) => (resultIsCurrent(s) && s.sim.result?.ok && s.sim.result.kind === 'op' ? s.sim.result.components[c.id] : undefined));
   const netlist = useMemo(() => (project.type !== 'installation' ? buildNetlist(project) : null), [project]);
-  const set = (key: string, value: PropertyValue) => execute(`${c.ref}: ${key} = ${String(value)}`, (p) => {
+  const set = (key: string, value: PropertyValue) => {
+    // the drawn position of a switch becomes its state again, replacing any earlier toggle
+    const { [`sw:${c.id}`]: toggled, ...states } = store.get().sim.states;
+    if ((key === 'closed' || key === 'pressed') && toggled !== undefined) store.set({ sim: { ...store.get().sim, states } });
+    apply(key, value);
+  };
+  const apply = (key: string, value: PropertyValue) => execute(`${c.ref}: ${key} = ${String(value)}`, (p) => {
     let q = setProperty(p, c.id, key, value);
     if (c.type === 'diode' && key === 'model' && DIODE_PRESETS[String(value)]) {
       const pr = DIODE_PRESETS[String(value)];
@@ -93,7 +101,8 @@ function ComponentProps({ c, project }: { c: ComponentInstance; project: Project
           {def.properties.map((pd) => {
             const val = c.properties[pd.key] ?? pd.default;
             return (
-              <Row key={pd.key} label={pd.label} hint={pd.hint} badge={pd.assumption ? 'assumed' : undefined}>
+              <Fragment key={pd.key}>
+              <Row label={pd.label} hint={pd.hint} badge={pd.assumption ? 'assumed' : undefined}>
                 {pd.kind === 'boolean' ? (
                   <input type="checkbox" checked={!!val} onChange={() => set(pd.key, !val)} />
                 ) : pd.kind === 'select' ? (
@@ -124,6 +133,8 @@ function ComponentProps({ c, project }: { c: ComponentInstance; project: Project
                   <CommitInput value={String(val)} onCommit={(v) => set(pd.key, v)} ariaLabel={pd.label} />
                 )}
               </Row>
+              {project.type !== 'installation' && pd.kind === 'number' && canTune(pd.key, Number(val)) && <TuneSlider c={c} prop={pd.key} label={pd.label} unit={pd.unit ?? ''} value={Number(val)} />}
+              </Fragment>
             );
           })}
         </section>

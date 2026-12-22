@@ -123,8 +123,7 @@ async function disconnect(page, svc) {
 // ---------------------------------------------------------------- workflows
 async function wf1(page) {
   // new circuit, V + R, connect, simulate, inspect, save, reopen, export schematic
-  await page.click('.welcome button:has-text("New project")');
-  await page.click('button:has-text("Create project")');
+  await page.click('.start-new button:has-text("Electronic circuit")');
   await placeFromLibrary(page, 'vdc', 0, 10);
   await placeFromLibrary(page, 'resistor', 15, 5);
   await placeFromLibrary(page, 'ground', 0, 25);
@@ -249,7 +248,7 @@ async function wf5(page) {
     '0', 'TEXT', '8', 'TXT', '10', '0.5', '20', '4.5', '40', '0.3', '1', 'OFFICE 01', '0', 'ENDSEC', '0', 'EOF'].join('\n');
   const file = join(TMP, 'plan.dxf');
   writeFileSync(file, dxf);
-  await page.click('.welcome button:has-text("New project")');
+  await page.click('.toolbar button[title^="New project"]');
   await page.click('.type-card:has-text("Electrical installation")');
   await page.click('button:has-text("Create project")');
   await page.click('.menu > button:has-text("File")');
@@ -269,6 +268,111 @@ async function wf5(page) {
   assert(text.includes('UNDERLAY') && text.includes('COMPONENTS') && text.includes('ARCHITECTURE'), 'layers kept');
 }
 
+async function wf6(page) {
+  // start screen → live schematic → slider → step-by-step solution; switch on the canvas; playback
+  const live = () => state(page, () => { const s = window.__ntcs.store.get(); return s.sim.forProject === s.project ? s.sim.result?.flow?.maxCurrent : null; });
+  await page.click('.start-grid button:has(b:text-is("Kirchhoff\'s laws"))');
+  await page.waitForSelector('.live-bar');
+  const i0 = await live();
+  assert(Math.abs(i0 - 3.1818e-3) < 1e-6, `largest current ${i0}`);
+  await page.evaluate(() => { const s = window.__ntcs.store; s.set({ selection: [Object.values(s.get().project.components).find((c) => c.ref === 'R1').id] }); });
+  const b = await page.locator('.tune').first().boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width * 0.9, b.y + b.height / 2, { steps: 12 });
+  await page.mouse.up();
+  await page.waitForFunction(() => { const s = window.__ntcs.store.get(); return s.sim.forProject === s.project; });
+  assert((await live()) < i0, 'a larger R1 lowers the current');
+  assert((await state(page, () => window.__ntcs.store.get().past.length)) === 1, 'one drag is one undo step');
+  await page.click('[aria-label="Solve step by step"]');
+  await page.waitForSelector('.eq-list');
+  assert((await page.locator('.dialog .st-warning').count()) === 0, 'hand calculation matches the simulator');
+  await page.keyboard.press('Escape');
+
+  // LED circuit with a switch: double-click the switch on the canvas
+  await page.evaluate(() => window.__ntcs.store.set({ start: true }));
+  await page.click('.start-grid button:has(b:text-is("Relay control"))');
+  await page.waitForSelector('.live-bar');
+  const off = await live();
+  const at = await state(page, () => Object.values(window.__ntcs.store.get().project.components).find((c) => ['switch', 'pushbutton', 'pb_no'].includes(c.type)).position);
+  const s = await screenOf(page, at.x, at.y);
+  await page.mouse.dblclick(s.x, s.y);
+  await page.waitForTimeout(400);
+  const on = await live();
+  assert(on > 100 * off, `switch closed: ${off} → ${on}`);
+
+  // transient playback moves, pauses and scrubs
+  await page.evaluate(() => window.__ntcs.store.set({ start: true }));
+  await page.click('.start-grid button:has(b:text-is("RC charging"))');
+  await page.waitForSelector('.live-time');
+  const t0 = await page.locator('.live-time').textContent();
+  await page.waitForTimeout(500);
+  assert((await page.locator('.live-time').textContent()) !== t0, 'playback runs');
+  await page.click('.live-bar [aria-label="Pause"]');
+  const t1 = await page.locator('.live-time').textContent();
+  await page.waitForTimeout(300);
+  assert((await page.locator('.live-time').textContent()) === t1, 'pause holds');
+  assert((await page.locator('.playhead').count()) > 0, 'plot shows the position');
+
+  // stepping a lesson to its end is remembered after a reload
+  await page.evaluate(() => window.__ntcs.store.set({ start: true }));
+  await page.click('.start-track button:has-text("Next: Ohm")');
+  const next = page.locator('button:has-text("Next step")');
+  await next.waitFor();
+  while (await next.isEnabled()) await next.click();
+  await page.evaluate(() => { const st = window.__ntcs.store; st.set({ savedRevision: st.get().project }); });
+  await page.reload();
+  await page.waitForSelector('.start-track');
+  assert(/1 \/ 12/.test(await page.locator('.start-track').first().textContent()), 'lesson progress saved');
+}
+
+async function wf7(page) {
+  // 3D: live current, operating a switch, cut-away callouts, hover readings, picture, floor plan
+  const sc = (f, arg) => page.evaluate(f, arg);
+  const centre = (ref) => sc((r) => {
+    const { store, scene3d } = window.__ntcs;
+    const c = Object.values(store.get().project.components).find((x) => x.ref === r);
+    const q = scene3d.toScreen(scene3d.boundsOf(c.id).getCenter(scene3d.controls.target.clone()));
+    const b = document.querySelector('.viewport-3d canvas').getBoundingClientRect();
+    return { x: q.x + b.left, y: q.y + b.top };
+  }, ref);
+  const flow = () => state(page, () => window.__ntcs.store.get().sim.result?.flow?.maxCurrent ?? 0);
+  await page.click('.start-grid button:has(b:text-is("Relay control"))');
+  await page.click('.toolbar button[title^="3D"]');
+  await page.waitForFunction(() => window.__ntcs.scene3d?.project && window.__ntcs.store.get().sim.result?.flow);
+  await page.waitForTimeout(500);
+  assert((await flow()) < 1e-6, 'relay circuit starts open');
+  const s1 = await centre('S1');
+  await page.mouse.dblclick(s1.x, s1.y);
+  await page.waitForFunction(() => (window.__ntcs.store.get().sim.result?.flow?.maxCurrent ?? 0) > 0.01);
+  const glow = await sc(() => { let e = 0; window.__ntcs.scene3d.root.traverse((o) => { if (o.userData.light) e = o.userData.light.materials[0].emissiveIntensity; }); return e; });
+  await page.waitForTimeout(300);
+  const glow2 = await sc(() => { let e = 0; window.__ntcs.scene3d.root.traverse((o) => { if (o.userData.light) e = o.userData.light.materials[0].emissiveIntensity; }); return e; });
+  assert(Math.max(glow, glow2) > 0.2, `LED lights in 3D (${glow2})`);
+
+  await page.click('.vp3d-toolbar button:has-text("Cut-away")');
+  const k1 = await centre('K1');
+  await page.mouse.click(k1.x, k1.y);
+  await page.waitForSelector('.tag3d.part:has-text("Coil")');
+  assert((await page.locator('.tag3d.part').count()) >= 5, 'relay parts are named');
+  const r1 = await centre('R1');
+  await page.mouse.move(r1.x, r1.y, { steps: 3 });
+  await page.waitForFunction(() => /R1.*680.*mA/s.test(document.querySelector('.tip3d')?.textContent ?? ''));
+  const [png] = await Promise.all([page.waitForEvent('download'), page.click('.vp3d-toolbar [aria-label="Save picture (PNG)"]')]);
+  assert(png.suggestedFilename().endsWith('-3d.png'), 'picture saved');
+
+  // floor plan: walls towards the viewer are low on screen, but exported at full height
+  await page.evaluate(() => window.__ntcs.store.set({ start: true }));
+  await page.click('.start-grid button:has(b:text-is("Residential flat installation"))');
+  await page.waitForFunction(() => window.__ntcs.scene3d?.project?.type === 'installation');
+  await page.waitForTimeout(500);
+  const heights = () => sc(() => { const h = []; window.__ntcs.scene3d.root.traverse((o) => { if (o.userData.wall) h.push(o.scale.y); }); return h; });
+  const h = await heights();
+  assert(h.some((y) => y < 0.1) && h.some((y) => y === 1), 'near walls low, far walls full');
+  const full = await sc(() => window.__ntcs.scene3d.withFullWalls(() => { let ok = true; window.__ntcs.scene3d.root.traverse((o) => { if (o.userData.wall && o.scale.y !== 1) ok = false; }); return ok; }));
+  assert(full, 'export has full walls');
+}
+
 // ---------------------------------------------------------------- run
 const vite = start('npx', ['vite', '--port', '5199', '--strictPort'], { cwd: join(ROOT, 'frontend') });
 try {
@@ -278,6 +382,8 @@ try {
   await workflow('Workflow 2: installation — plan, devices, circuit, 3D, drawings PDF', wf2, browser);
   await workflow('Workflows 3+4: hand tracking vs mouse — place, connect, confirm, undo, redo', wf3and4, browser);
   await workflow('Workflow 5: DXF import → modify → DXF export', wf5, browser);
+  await workflow('Workflow 6: start screen, live schematic, slider, step-by-step solution, progress', wf6, browser);
+  await workflow('Workflow 7: 3D — live current, switch, cut-away, readings, picture, floor plan', wf7, browser);
   await browser.close();
 } finally {
   procs.forEach((p) => p.kill());

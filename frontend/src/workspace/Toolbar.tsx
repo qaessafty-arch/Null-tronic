@@ -20,6 +20,7 @@ export function Toolbar() {
   const mode = useStore((s) => s.view.mode);
   const theme = useStore((s) => s.view.theme);
   const left = useStore((s) => s.view.left);
+  const live = useStore((s) => s.view.live);
   const right = useStore((s) => s.view.right);
   const hand = useStore((s) => s.hand);
   const pending = useStore((s) => s.pending);
@@ -60,6 +61,8 @@ export function Toolbar() {
       </div>
       <div className="tb-group">
         <Btn icon="play" label={isInst ? 'Calculate installation' : 'Simulate (F5)'} cmd="simulate" text={isInst ? 'Calculate' : 'Simulate'} />
+        {!isInst && <Btn icon="live" label="Live current and voltage (L)" cmd="toggle-live" active={live} text="Live" />}
+        {!isInst && <Btn icon="sigma" label="Solve step by step" onClick={() => store.set({ dialog: 'solver' })} />}
         <Btn icon="print" label="Drawings / print (Ctrl+P)" cmd="print" />
       </div>
       {pending && (

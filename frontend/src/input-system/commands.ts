@@ -48,6 +48,7 @@ export const COMMAND_LABELS: Record<string, string> = {
   simulate: 'Run simulation',
   fullscreen: 'Full-screen viewport',
   'toggle-grid': 'Toggle grid',
+  'toggle-live': 'Live view on/off',
   pause: 'Pause hand input',
   resume: 'Resume hand input',
 };
@@ -159,6 +160,9 @@ export function runCommand(name: string, source: InputSource = 'mouse'): boolean
       return true;
     case 'toggle-grid':
       setView({ showGrid: !s.view.showGrid });
+      return true;
+    case 'toggle-live':
+      setView({ live: !s.view.live });
       return true;
     case 'pause':
       store.set({ hand: { ...s.hand, paused: true } });

@@ -5,6 +5,7 @@
 import { useState } from 'react';
 import { Dialog, Field } from '../components/Dialog';
 import { loadProject } from '../history/history';
+import { challengeDone } from './progress';
 import { runSimulation } from '../simulation/run';
 import { store, useStore } from '../state/store';
 import { CHALLENGES, FAULT_LABEL, challengeById, checkDesign, checkFault, exampleOf, startProject, type Challenge, type CheckResult, type FaultType } from './challenges';
@@ -14,7 +15,7 @@ const FILE_PREFIX = 'challenge-';
 export function openChallenge(c: Challenge): void {
   loadProject(startProject(c), `${FILE_PREFIX}${c.id}.ntcs.json`);
   const a = exampleOf(c).analysis;
-  store.set({ dialog: null, view: { ...store.get().view, bottom: true, bottomTab: 'simulation' }, sim: { ...store.get().sim, analysis: a.kind, ...(a.kind === 'tran' ? { tstop: a.tstop, steps: a.steps, uic: !!a.uic } : {}) } });
+  store.set({ dialog: null, view: { ...store.get().view, bottom: true, bottomTab: 'simulation', ...(c.kind === 'fault' ? { live: false } : {}) }, sim: { ...store.get().sim, analysis: a.kind, ...(a.kind === 'tran' ? { tstop: a.tstop, steps: a.steps, uic: !!a.uic } : {}) } });
   setTimeout(() => runSimulation(), 50);
 }
 
@@ -50,7 +51,7 @@ export function ChallengesDialog() {
           <p className="note">
             {c.kind === 'design'
               ? `Starts from the "${exampleOf(c).title}" example. Edit part values, then press Check: the circuit is simulated as it stands and compared with the target.`
-              : `Starts from the "${exampleOf(c).title}" example with one hidden fault. The labels show the nominal values. Measure with the multimeter or oscilloscope, then name the faulty part and the fault.`}
+              : `Starts from the "${exampleOf(c).title}" example with one hidden fault, and with the live view off so that it does not give the answer away. The labels show the nominal values. Measure with the multimeter or oscilloscope, then name the faulty part and the fault.`}
           </p>
         </div>
       </div>
@@ -78,10 +79,10 @@ export function ChallengeCard() {
   const [type, setType] = useState<FaultType>('open');
   if (!c) return null;
   const onCheck = () => {
-    if (c.kind === 'design') {
-      setRes(checkDesign(c, store.get().project));
-      runSimulation();
-    } else setRes(checkFault(c, part || refs[0], type));
+    const r = c.kind === 'design' ? checkDesign(c, store.get().project) : checkFault(c, part || refs[0], type);
+    setRes(r);
+    if (r.pass) challengeDone(c.id);
+    if (c.kind === 'design') runSimulation();
   };
   return (
     <section className="challenge-card" aria-label="Challenge">

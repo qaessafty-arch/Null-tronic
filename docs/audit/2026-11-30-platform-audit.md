@@ -140,3 +140,28 @@ Still open: A2 automatic step refinement, A4 mesh analysis, A5 full SPICE device
 (transformer, capacitor, semiconductors), course management (§7), AI tutor (§8, needs an AI provider),
 cloud projects and collaboration (§10), saved progress, question banks and exams (§11), navigation shell
 (§12, V4), spacing scale (V3). Needs the owner: hosting, SMTP provider, AI provider.
+
+## 7. Live circuit round (22 December 2026)
+
+| Item | Result | Verified by |
+|---|---|---|
+| Live schematic | current in every wire and pin from the solution, voltage colours, transient playback, canvas switches, value sliders with one undo step per drag | KCL at every wire joint of all 15 circuit examples and every frame; RC charging current against the closed form; browser workflow 6 |
+| A2 step refinement | step halved until the estimated error is ≤ 0.1 % of range; output stays on the requested time grid | ringing RLC against the closed form from a step that is far too coarse |
+| A4 network analysis | node-voltage equations with supernodes, mesh-current equations, both with symbols and numbers | 5 examples, two-source network, supernode with current source, unbalanced bridge: the two methods agree to 1e-9 and with the simulator to 0.1 % |
+| Saved progress (§11, partial) | lessons, best quiz scores and challenges in the browser; start screen with the next step in each | unit test for damaged data; reload in workflow 6 |
+
+Regression run after the round: 223 frontend tests including the ngspice cross-checks, 67 backend tests,
+5/5 end-to-end workflows, typecheck and production build clean. The server was not changed and its tests
+were not run in this round.
+
+## 8. 3D round (22 December 2026)
+
+| Item | Result | Verified by |
+|---|---|---|
+| §5 3D laboratory | all parts remodelled; cut-away view with named internal parts (transformer, capacitor, diode, transistor, IC, relay, contactor, motors, breaker, switches, water heater) | geometry of every part type in 4 looks; metal at every pin; relay contact on NC / NO; browser workflow 7 |
+| Live 3D | wire currents, voltage colours, LED and lamp light, playback shared with 2D, switches, hover readings | browser workflow 7; both views show the same instant in split view |
+| Circuit board | board, pads, printed names placed clear of wires, crossing wires of different nets no longer touch | routing tests on all examples |
+| Floor plans | devices on their walls, walls open to the viewer, no flickering shadows | mounting test on the sample flat; full-height walls in exports |
+
+Fixed on the way: a switch operated in the simulation did not move in 3D, and the section plane did not cut parts
+that were built before it was switched on.

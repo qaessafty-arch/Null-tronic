@@ -141,6 +141,7 @@ export const DEFAULT_SHORTCUTS: Record<string, string> = {
   f5: 'simulate',
   f11: 'fullscreen',
   g: 'toggle-grid',
+  l: 'toggle-live',
 };
 
 const SHORTCUT_KEY = 'ntcs.shortcuts';

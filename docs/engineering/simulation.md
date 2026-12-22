@@ -14,7 +14,7 @@ results are bit-identical to refactorising (tests/unit/linalg.test.ts). Run `npm
 | Analysis | Algorithm |
 |---|---|
 | Operating point | Newton–Raphson; SPICE `pnjlim` junction limiting; fallbacks: gmin stepping, then source stepping |
-| Transient | Fixed step; backward Euler for the first step, trapezoidal afterwards; NR at every point; optional UIC (start from zero) |
+| Transient | Uniform step, halved automatically until the estimated error is below 0.1 % (circuits without switching elements); backward Euler for the first step, trapezoidal afterwards; NR at every point; optional UIC (start from zero) |
 | AC | Complex MNA linearised at the operating point; excitation = amplitude/phase of each sine source |
 
 Every node has a 1 pS shunt to ground (also written into the SPICE export) so floating nodes stay
